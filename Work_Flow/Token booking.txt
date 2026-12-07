@@ -1,0 +1,25 @@
+Customers can book tokens in two ways
+1)Direct walkin booking
+2)Online booking where they have to give an otp to verify
+
+1.Select business and service
+
+Customer opens the clinic's QFlow booking page and selects General Consultation.
+
+2.Enter customer details
+
+Customer enters their name and mobile number.
+
+3.Receive OTP
+
+QFlow sends a six-digit OTP to their mobile number.
+
+4.Verify OTP
+
+Customer enters the OTP. QFlow checks whether it is correct and hasn't expired.
+
+5.Generate token
+
+After successful verification, QFlow creates the customer record (if necessary) and generates their queue token.
+Display booking confirmation
+Customer sees their token, queue position and tracking link.

@@ -1,0 +1,553 @@
+ separate the models into:
+
+1. Core models — required for the first working version.
+2. Supporting models — useful as QFlow grows.
+3. Security relationships — how we prevent businesses from accessing one another's data.
+
+# **1. Complete database architecture**
+
+Our four Django apps will have these responsibilities:
+
+**accounts app**
+
+Core
+
+\- User
+
+**businesses app**
+
+Core
+
+- Business
+- BusinessMembership
+- Service
+- BusinessInvitation (later)
+
+**queue_management app**
+
+Core
+
+- Customer
+- QueueSession
+- QueueTicket
+- QueueEvent (later)
+
+**dashboard app**
+
+No initial database models needed
+
+- Owner dashboard
+- Staff dashboard
+- Business statistics
+- Queue summaries
+
+Let's understand each model.
+
+# **2. Accounts app**
+
+## **Model 1: User**
+
+**Purpose:** Store people who have QFlow login accounts.
+
+| Field       | Purpose                   |
+| ----------- | ------------------------- |
+| id          | Unique user ID            |
+| username    | Login username            |
+| email       | Email address             |
+| password    | Hashed password           |
+| first_name  | First name                |
+| last_name   | Last name                 |
+| is_active   | Whether account is active |
+| is_staff    | Django admin access flag  |
+| date_joined | Account creation date     |
+
+We inherit most of these fields from Django's `AbstractUser`.
+
+Example:
+
+| id | username | email            |
+| -- | -------- | ---------------- |
+| 1  | rahul    | rahul\@email.com |
+| 2  | anu      | anu\@email.com   |
+| 3  | arun     | arun\@email.com  |
+
+**How it works:**
+
+- Rahul creates an account.
+- He logs in using his credentials.
+- Django authenticates him.
+- QFlow checks which businesses Rahul belongs to and what permissions he has in each.
+
+Important: A User account does not automatically mean someone owns a business.
+
+# **3. Businesses app**
+
+This app manages the organizations using QFlow.
+
+## **Model 2: Business**
+
+**Purpose:** Store each business registered on QFlow.
+
+| Field         | Purpose                       |
+| ------------- | ----------------------------- |
+| id            | Unique business ID            |
+| name          | Business name                 |
+| business_type | Clinic, salon, hospital, etc. |
+| email         | Business contact email        |
+| phone         | Business contact number       |
+| address       | Business address              |
+| is_active     | Whether business is active    |
+| created_at    | Registration date             |
+
+Example:
+
+| id | name                | business_type     |
+| -- | ------------------- | ----------------- |
+| 1  | Smile Dental Clinic | Dental Clinic     |
+| 2  | City Diagnostics    | Diagnostic Centre |
+| 3  | Style Studio        | Salon             |
+
+Each business is independent.
+
+## **Model 3: BusinessMembership**
+
+Very important
+
+**Purpose:** Connect users to businesses and define their roles.
+
+This is what makes multiple-business membership possible.
+
+| Field       | Purpose                 |
+| ----------- | ----------------------- |
+| id          | Unique membership ID    |
+| user_id     | Connected user          |
+| business_id | Connected business      |
+| role        | OWNER, MANAGER or STAFF |
+| is_active   | Membership status       |
+| joined_at   | Date joined             |
+
+Example:
+
+| User  | Business         | Role  |
+| ----- | ---------------- | ----- |
+| Rahul | Smile Dental     | Owner |
+| Anu   | Smile Dental     | Staff |
+| Rahul | City Diagnostics | Owner |
+| Arun  | City Diagnostics | Staff |
+
+Notice something important:
+
+Rahul has one QFlow account but belongs to two businesses.
+
+Anu and Arun have their own accounts.
+
+**Why not put&#x20;**`business_id`**&#x20;and&#x20;**`role`**&#x20;directly inside the User model?**
+
+Because Rahul can belong to multiple businesses and have different roles in each.
+
+BusinessMembership solves this problem.
+
+## **Model 4: Service**
+
+**Purpose:** Define the services offered by each business.
+
+For example, a dental clinic might offer:
+
+- General Consultation
+- Dental Cleaning
+- Tooth Extraction
+- X-ray
+
+| Field                   | Purpose                      |
+| ----------------------- | ---------------------------- |
+| id                      | Unique service ID            |
+| business_id             | Which business owns it       |
+| name                    | Service name                 |
+| description             | Service details              |
+| token_prefix            | Prefix for tokens            |
+| average_service_minutes | Estimated service duration   |
+| is_active               | Whether service is available |
+| created_at              | Creation date                |
+
+Example:
+
+| id | business_id | name            | prefix |
+| -- | ----------- | --------------- | ------ |
+| 1  | 1           | Consultation    | A      |
+| 2  | 1           | Dental Cleaning | B      |
+| 3  | 2           | Blood Test      | C      |
+
+A business can have multiple services.
+
+Each service has its own queue.
+
+# **4. Queue Management app**
+
+This is the heart of QFlow.
+
+It handles customer registration, token generation, queue progression and status updates.
+
+## **Model 5: Customer**
+
+**Purpose:** Store customer details for a particular business.
+
+Customers do not need QFlow login accounts.
+
+| Field       | Purpose                                |
+| ----------- | -------------------------------------- |
+| id          | Unique customer ID                     |
+| business_id | Which business the customer belongs to |
+| name        | Customer name                          |
+| phone       | Contact number                         |
+| created_at  | First registration date                |
+
+Example:
+
+| id | business_id | name   | phone      |
+| -- | ----------- | ------ | ---------- |
+| 1  | 1           | Suresh | 98XXXXXX10 |
+| 2  | 1           | Meera  | 98XXXXXX20 |
+| 3  | 2           | Suresh | 98XXXXXX10 |
+
+Notice that Suresh can exist separately in two businesses.
+
+We should not create one global customer profile that exposes someone's information to unrelated businesses.
+
+## **Model 6: QueueSession**
+
+**Purpose:** Represent one service's queue for a particular date.
+
+This is an important design decision.
+
+Instead of having one permanent queue for a service, we create a daily queue session.
+
+| Field             | Purpose                              |
+| ----------------- | ------------------------------------ |
+| id                | Unique session ID                    |
+| service_id        | Which service this queue belongs to  |
+| session_date      | Queue date                           |
+| last_token_number | Last generated token number          |
+| is_open           | Whether queue is accepting customers |
+| created_at        | Session creation date                |
+
+Example:
+
+| id | service         | date  | Last token |
+| -- | --------------- | ----- | ---------- |
+| 1  | Consultation    | Dec 7 | 25         |
+| 2  | Dental Cleaning | Dec 7 | 12         |
+| 3  | Consultation    | Dec 8 | 0          |
+
+This allows token numbering to restart for each new day.
+
+For example:
+
+- Consultation on December 7: A001, A002, A003.
+- Dental Cleaning on December 7: B001, B002, B003.
+- Consultation on December 8: A001, A002, A003 again.
+
+We will enforce one session per service per date using a database uniqueness constraint.
+
+## **Model 7: QueueTicket**
+
+Core model
+
+**Purpose:** Store each customer's queue token.
+
+This is the most important operational model.
+
+| Field                | Purpose                                    |
+| -------------------- | ------------------------------------------ |
+| id                   | Unique internal ticket ID                  |
+| session_id           | Which queue session                        |
+| customer_id          | Which customer                             |
+| token_number         | Numeric token number                       |
+| status               | Current queue status                       |
+| created_by           | Staff member who created it                |
+| public_tracking_code | Private, unpredictable tracking identifier |
+| created_at           | Token generation time                      |
+| called_at            | When customer was called                   |
+| completed_at         | When service finished                      |
+
+Possible statuses:
+
+WAITING
+
+SERVING
+
+COMPLETED
+
+SKIPPED
+
+CANCELLED
+
+Example:
+
+| Token | Customer | Status    |
+| ----- | -------- | --------- |
+| A001  | Suresh   | COMPLETED |
+| A002  | Meera    | SERVING   |
+| A003  | Anjali   | WAITING   |
+| A004  | Rahul    | WAITING   |
+
+**How it works:**
+
+1. Receptionist registers a customer.
+2. QFlow finds the correct QueueSession.
+3. QFlow generates the next token.
+4. A QueueTicket is created.
+5. Customer receives their token.
+6. Staff calls the next customer.
+7. The ticket status changes.
+8. After service, the ticket becomes COMPLETED.
+
+We can also calculate queue position and estimated waiting time from these records.
+
+# **5. Supporting models for later**
+
+These are useful, but I would not implement all of them in the first MVP.
+
+| Model              | App                | Purpose                                  |
+| ------------------ | ------------------ | ---------------------------------------- |
+| BusinessInvitation | businesses         | Invite staff by email                    |
+| QueueEvent         | queue_management   | Record every queue status change         |
+| BusinessSettings   | businesses         | Business-specific queue preferences      |
+| AuditLog           | Shared/security    | Track important administrative actions   |
+| Notification       | Separate app later | Store notifications for owners and staff |
+
+For example, QueueEvent could record:
+
+| Ticket | Event     | Performed by |
+| ------ | --------- | ------------ |
+| A001   | CREATED   | Anu          |
+| A001   | CALLED    | Anu          |
+| A001   | COMPLETED | Rahul        |
+
+This gives us a history of what happened to each ticket.
+
+# **6. How all the models connect**
+
+Here is the overall database relationship structure.
+
+**User**
+
+Login account
+
+One user can have many memberships
+
+**BusinessMembership**
+
+User + Business + Role
+
+**Business**
+
+**Service**
+
+**QueueSession**
+
+One service + one date
+
+**QueueTicket**
+
+Token + status + timestamps
+
+Each ticket also references a Customer
+
+**Customer**
+
+Business-specific customer details
+
+In database terminology:
+
+- One User → Many BusinessMembership records.
+- One Business → Many BusinessMembership records.
+- One Business → Many Services.
+- One Business → Many Customers.
+- One Service → Many QueueSessions.
+- One QueueSession → Many QueueTickets.
+- One Customer → Many QueueTickets.
+- One BusinessMembership → Many tickets created by that staff member.
+
+# **7. How do we connect these models securely?**
+
+This is arguably the most important part of QFlow.
+
+Imagine two clinics use our application:
+
+**Smile Dental**
+
+Business 1
+
+Rahul — Owner
+
+Anu — Staff
+
+Consultation
+
+A001, A002, A003
+
+**City Dental**
+
+Business 2
+
+Arun — Owner
+
+Maya — Staff
+
+Consultation
+
+A001, A002, A003
+
+Both clinics use the same QFlow application and database.
+
+But Rahul must never be able to access City Dental's customers or tickets.
+
+We enforce this through several layers.
+
+### **A. Business-level data isolation**
+
+Every business-owned record must be linked to its business, directly or through a trusted parent relationship.
+
+For example:
+
+- Service belongs to a Business.
+- Customer belongs to a Business.
+- QueueSession belongs to a Service.
+- QueueTicket belongs to a QueueSession.
+
+When Rahul logs in, we identify his active business membership.
+
+Then our queries must be scoped to that business.
+
+Example Django logic:
+
+```
+membership = BusinessMembership.objects.get(    user=request.user,    business=selected_business,    is_active=True)tickets = QueueTicket.objects.filter(    session__service__business=membership.business)
+```
+
+This ensures the tickets belong to Rahul's authorized business.
+
+The frontend must never be trusted to enforce this by itself.
+
+### **B. Role-based permissions**
+
+A person might belong to a business as an Owner or Staff member.
+
+We check their role before allowing operations.
+
+| Operation                | Owner | Manager | Staff   |
+| ------------------------ | ----- | ------- | ------- |
+| View dashboard           | Yes   | Yes     | Limited |
+| Manage services          | Yes   | Yes     | No      |
+| Add staff                | Yes   | Yes     | No      |
+| Generate tokens          | Yes   | Yes     | Yes     |
+| Call next                | Yes   | Yes     | Yes     |
+| Manage business settings | Yes   | Limited | No      |
+
+We'll implement these checks in Django's backend.
+
+### **C. Secure token tracking**
+
+Customers don't need accounts.
+
+However, we should not let someone access a ticket just by guessing its database ID.
+
+That's why we include:
+
+`public_tracking_code`
+
+This should be a randomly generated, unguessable value.
+
+A customer can use it to check their own ticket without receiving access to other customer information.
+
+The public tracking page should reveal only necessary information, such as token status, queue position and currently serving token.
+
+### **D. Database constraints**
+
+We will also use database-level rules.
+
+Examples:
+
+- A user cannot have duplicate memberships in the same business.
+- A service cannot have two daily sessions for the same date.
+- A token number cannot repeat within the same queue session.
+- A queue session cannot have two simultaneously serving tickets.
+
+For queue operations, we will use database transactions so two receptionists clicking "Call Next" at nearly the same time don't accidentally call the same ticket.
+
+### **E. Other security measures**
+
+- Django password hashing.
+- CSRF protection.
+- Authentication and permission checks.
+- Input validation.
+- HTTPS in production.
+- Environment variables for secrets.
+- No exposing internal database IDs unnecessarily.
+- Audit logging for important actions.
+
+# **8. Which models should we actually build first?**
+
+
+Phase 1
+
+**Authentication and business setup**
+
+- User
+- Business
+- BusinessMembership
+- Service
+
+Phase 2
+
+**Queue operations**
+
+- Customer
+- QueueSession
+- QueueTicket
+
+Phase 3
+
+**Dashboards and customer tracking**
+
+- Owner dashboard
+- Staff dashboard
+- Public tracking page
+- Live queue display
+
+Phase 4
+
+**Advanced functionality**
+
+- QueueEvent
+- Notifications
+- Invitations
+- AuditLog
+- Analytics
+
+## ** recommendation**
+
+Starting with these **7 core models**:
+
+1. User
+2. Business
+3. BusinessMembership
+4. Service
+5. Customer
+6. QueueSession
+7. QueueTicket
+
+These are enough to build a functioning first version of QFlow.
+
+
+Model 8: OTPVerification
+This stores temporary OTP verification information.
+Field	Purpose
+id	Unique verification ID
+business_id	Business receiving the booking
+phone	Phone number being verified
+code_hash	Hashed OTP, not the original code
+expires_at	OTP expiration time
+attempts	Number of incorrect attempts
+verified_at	Successful verification time
+created_at	OTP generation time

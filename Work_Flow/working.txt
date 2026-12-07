@@ -1,0 +1,222 @@
+
+
+ Three different users, three different experiences**
+
+QFlow will have three primary user types.
+
+
+**Business Owner / Admin**
+
+- Registers their business.
+- Adds staff members.
+- Creates services.
+- Views business statistics.
+- Manages queue settings.
+- Monitors staff activity.
+
+
+**Staff / Receptionist**
+
+- Registers walk-in customers.
+- Generates tokens.
+- Calls the next customer.
+- Updates queue status.
+- Views current waiting lists.
+
+
+**Customer / Patient**
+
+- Gets a queue token.
+- Checks their queue position.
+- Views the currently serving token.
+- Checks estimated waiting time.
+
+No account should be required for basic token tracking.
+
+Notice that customers don't necessarily need to log in. They can access a public queue page using a token reference or a business-specific link.
+
+# **4. How a real queue operation works**
+
+Let's take ABC Dental Clinic as an example.
+
+Suppose three patients arrive:
+
+| Patient | Token | Status  |
+| ------- | ----- | ------- |
+| Rahul   | A001  | Waiting |
+| Anu     | A002  | Waiting |
+| John    | A003  | Waiting |
+
+The receptionist opens the staff dashboard.
+
+**Step 1 – Register a patient**
+
+The receptionist enters:
+
+- Patient name
+- Phone number (optional)
+- Service required
+
+Django receives the form submission, validates the data and saves a new QueueTicket record.
+
+**Step 2 – Generate a token**
+
+Django generates the next available token.
+
+For example:
+
+```
+A001
+A002
+A003
+A004
+```
+
+Token numbering should reset according to the business's configured daily queue rules.
+
+**Step 3 – Call next**
+
+The receptionist clicks:
+
+`CALL NEXT`
+
+Django identifies the next eligible waiting ticket and changes its status to `SERVING`.
+
+**Step 4 – Complete service**
+
+After treatment, the receptionist clicks:
+
+`COMPLETE`
+
+The ticket status changes to `COMPLETED`.
+
+**Step 5 – Update the public display**
+
+The public queue display retrieves the latest queue information and shows the current token and waiting list.
+
+Initially, we can refresh this information using JavaScript polling. Later, we can introduce Django Channels and WebSockets for real-time updates.
+
+# **5. How Django processes a request**
+
+This is the most important technical concept to understand before implementation.
+
+Suppose a receptionist clicks the **Call Next** button.
+
+**Staff clicks CALL NEXT**
+
+HTML form sends a POST request
+
+**queue_management/urls.py**
+
+Matches the URL to a Django view
+
+**queue_management/views.py**
+
+Checks permissions and processes the operation
+
+**queue_management/models.py**
+
+Finds the next waiting ticket and updates its status
+
+**SQLite Database**
+
+Saves the updated ticket
+
+**Response returned to browser**
+
+Dashboard displays the new serving token
+
+This is the fundamental Django request-response lifecycle.
+
+# **6. What belongs inside each app?**
+
+Let's make the responsibilities more concrete.
+
+| File                         | Responsibility                                   |
+| ---------------------------- | ------------------------------------------------ |
+| `accounts/models.py`         | User-related models, if needed                   |
+| `accounts/views.py`          | Login, registration, logout                      |
+| `accounts/urls.py`           | Authentication URLs                              |
+| `businesses/models.py`       | Business, staff membership, services             |
+| `businesses/views.py`        | Business and staff management                    |
+| `queue_management/models.py` | QueueTicket and queue-related data               |
+| `queue_management/views.py`  | Registration, token generation, queue operations |
+| `dashboard/views.py`         | Dashboard pages and summaries                    |
+| `dashboard/urls.py`          | Dashboard navigation                             |
+
+Templates can be organized separately:
+
+```
+templates/
+│
+├── base.html
+│
+├── accounts/
+│   ├── login.html
+│   └── register.html
+│
+├── businesses/
+│   ├── business_setup.html
+│   ├── staff_list.html
+│   └── services.html
+│
+├── dashboard/
+│   ├── owner_dashboard.html
+│   └── staff_dashboard.html
+│
+├── queue/
+│   ├── register_customer.html
+│   ├── queue_list.html
+│   └── ticket_details.html
+│
+└── public/
+    └── queue_display.html
+```
+
+One architectural detail: the dashboard app should primarily assemble and display information. Actual queue operations belong in `queue_management`, and business management belongs in `businesses`.
+
+# **7. Two important decisions before creating models**
+
+There are two things I want us to settle before writing code.
+
+**Decision 1: User account architecture**
+
+I recommend using Django's custom user model from the beginning, with a separate BusinessMembership model to connect users to businesses.
+
+For example, one user could eventually belong to multiple businesses with different roles.
+
+Important: Since you've already run Django's initial migrations, we should decide this now, before creating further application migrations. Changing the user model later is considerably more complicated.
+
+**Decision 2: Queue structure**
+
+I recommend each business having multiple services, with separate queues for each service.
+
+Example:
+
+ABC Dental Clinic:
+
+- General Consultation – A001, A002, A003
+- Dental Cleaning – B001, B002, B003
+- Tooth Extraction – C001, C002, C003
+
+This makes QFlow useful beyond a simple single-line queue system.
+
+# **8. What we'll implement next**
+
+ proposed implementation order:
+
+1. **Accounts architecture**
+
+   Set up custom user model, authentication and user roles.
+2. **Business architecture**
+
+   Create Business, BusinessMembership and Service models.
+3. **Queue architecture**
+
+   Create QueueTicket model, token generation and status management.
+4. **Dashboard**
+
+   Build separate owner and staff dashboards.
+5. **Public interface**
+
+   Create the customer token-tracking page.

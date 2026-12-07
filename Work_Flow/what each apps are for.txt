@@ -1,0 +1,42 @@
+1. Accounts
+
+Identity and access
+Who is using QFlow?
+
+
+Handles user registration, login, logout, user profiles and authentication.
+
+Example: A receptionist logs into QFlow using their credentials.
+
+
+2. Businesses
+
+Business management
+Which business do they belong to?
+
+
+Handles business registration, business profiles, staff membership, roles and services.
+
+Example: ABC Dental Clinic registers and adds two receptionists.
+
+
+3. Queue Management
+
+Core functionality
+What is happening in the queue?
+
+
+Handles customer registration, token generation, waiting lists, serving customers, completed visits and queue operations.
+
+Example: A patient receives token A012 and waits to be called.
+
+
+4. Dashboard
+
+Presentation and overview
+What information should users see?
+
+
+Displays business statistics, queue summaries, current activity and relevant dashboard pages.
+
+Example: The clinic owner sees 35 patients registered today and 8 waiting.
