@@ -25,7 +25,7 @@ class OTPVerificationAdmin(admin.ModelAdmin):
         'expires_at'
     )
 
-    readonly_fields = ('code_hash', 'created_at', 'verified_at')
+    readonly_fields = ('code_hash', 'created_at', 'verified_at', 'consumed_at')
 
 
 @admin.register(QueueSession)
@@ -47,7 +47,9 @@ class QueueTicketAdmin(admin.ModelAdmin):
         'token_number',
         'customer',
         'session',
+        'created_by',
         'status',
+        'booking_reference',
         'booked_at'
     )
 

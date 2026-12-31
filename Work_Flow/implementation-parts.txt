@@ -1,0 +1,211 @@
+Phase 1 — Project foundation
+These parts establish the application architecture and security.
+
+
+Part 01 — Project configuration and environment
+- Configure environment variables.
+- Move SECRET_KEY and DEBUG into .env.
+- Configure ALLOWED_HOSTS.
+- Fix requirements.txt encoding and dependencies.
+- Organise static and media files.
+- Clean up .gitignore.
+Start here
+
+
+
+
+Part 02 — Model review and database improvements
+- Review all existing eight core models.
+- Add missing token_prefix.
+- Review UUID booking references.
+- Review database constraints and indexes.
+- Validate relationships between businesses, customers, services and tickets.
+- Preserve existing data and migrations.
+Important: No unnecessary model recreation.
+
+
+
+
+Part 03 — Authentication system
+- User registration.
+- Login and logout.
+- Password validation.
+- Session management.
+- Login-required protection.
+- Authentication templates.
+Use the existing custom User model.
+
+
+
+
+Part 04 — Business registration and membership
+- Create a business.
+- Automatically assign creator as OWNER.
+- Business membership management foundation.
+- Support users belonging to multiple businesses.
+- Business selection.
+- Tenant isolation utilities.
+This establishes the multi-business architecture.
+
+
+
+Phase 2 — Business management
+These features allow a business to configure and manage QFlow.
+Part 05 — Role-based access control (RBAC)
+- OWNER, MANAGER and STAFF permissions.
+- Permission decorators or reusable permission services.
+- Business-level authorization.
+- Protect views against cross-business access.
+- Restrict management operations by role.
+Part 06 — Service management
+- Create services.
+- Edit and delete/deactivate services.
+- Configure estimated service duration.
+- Configure token prefixes.
+- Enable or disable services.
+- Display services in business dashboard.
+Part 07 — Staff management
+- Add existing QFlow users to a business.
+- Assign roles.
+- Activate/deactivate memberships.
+- Remove staff memberships.
+- Display staff list.
+Part 08 — Business settings
+- Business profile.
+- Logo and contact details.
+- Business operating hours.
+- Queue availability settings.
+- Maximum daily token settings.
+- Business-specific public booking information.
+
+Phase 3 — Queue management engine
+Most important product functionality
+This is the core of QFlow. Give these assignments particular attention.
+
+
+Part 09 — Queue session management
+- Create daily queue sessions per service.
+- Automatically retrieve or create today's session.
+- Open, pause and close queues.
+- Reset token numbering each day.
+- Enforce maximum token limits.
+- Handle session dates consistently.
+
+
+
+
+Part 10 — Token generation
+- Generate tokens for walk-in customers.
+- Assign sequential numbers per service and session.
+- Apply service-specific token prefixes.
+- Prevent duplicate token numbers.
+- Associate staff member who generated the token.
+- Handle concurrent token generation safely.
+
+
+
+
+Part 11 — Queue operations
+- Call next customer.
+- Mark ticket as SERVING.
+- Complete ticket.
+- Skip ticket.
+- Cancel ticket.
+- Handle no-show and re-calling rules.
+- Prevent invalid status transitions.
+- Maintain one active serving ticket per queue.
+Keep these operations in a reusable backend service layer.
+
+
+
+
+Part 12 — Queue position and estimated waiting time
+- Calculate waiting position.
+- Identify currently serving token.
+- Calculate approximate waiting time.
+- Account for skipped/completed tickets.
+- Return queue status for frontend display.
+Estimated waiting times should be clearly labelled as estimates.
+
+
+
+Phase 4 — Customer-facing features
+These features make QFlow useful without requiring customers to create accounts.
+Part 13 — OTP verification system
+- Generate six-digit OTP.
+- Hash OTP before storage.
+- Verify submitted OTP.
+- Enforce expiry and attempt limits.
+- Add resend cooldown and rate limiting.
+- Consume OTP exactly once.
+- Support development console delivery and production SMS provider abstraction.
+Part 14 — Online token booking
+- Public business booking page.
+- Select business service.
+- Enter customer name and phone.
+- Verify mobile through OTP.
+- Generate token after successful verification.
+- Show booking confirmation.
+- Prevent bookings when queues are closed or full.
+Part 15 — Public token tracking
+- Track token using booking UUID.
+- Show token number.
+- Show current serving token.
+- Show waiting position.
+- Show estimated waiting time.
+- Show status: WAITING, SERVING, COMPLETED, etc.
+- Avoid exposing customer phone numbers or private information.
+Part 16 — QR code and public display
+- Generate QR code for business booking page.
+- Allow businesses to download/print QR code.
+- Public queue display screen.
+- Current serving token.
+- Waiting queue information.
+- Automatic refresh using polling initially.
+
+Phase 5 — Dashboards and frontend
+
+
+Part 17 — Owner, manager and staff dashboards
+
+Owner dashboard
+- Business overview.
+- Queue statistics.
+- Service management.
+- Staff management.
+- Business settings.
+Staff dashboard
+- Register walk-ins.
+- Generate tokens.
+- Call next.
+- Complete and skip tickets.
+Manager dashboard
+- Queue monitoring.
+- Staff/service oversight.
+- Relevant operational statistics.
+
+
+
+
+Part 18 — Frontend design and user experience
+- Consistent QFlow design system.
+- Responsive layouts.
+- Sidebar and navigation.
+- Reusable components.
+- Forms and validation messages.
+- Loading and empty states.
+- Error pages and notifications.
+- Mobile-friendly customer booking and tracking.
+This should be coordinated with the dashboard and booking implementation rather than treated as an isolated visual redesign.
+
+
+
+Phase 6 — Quality, deployment and release
+These are essential release activities, not optional extras. They can be handled as dedicated tasks after the feature work.
+Task	What to cover
+Testing	Unit tests, integration tests, queue logic and OTP tests
+Security audit	Tenant isolation, permissions, CSRF, rate limiting, public endpoints
+Database	PostgreSQL migration and production database configuration
+Deployment	Django hosting, domain, HTTPS, static/media files
+Monitoring	Error logging, backups and basic uptime monitoring
+Documentation	README, setup guide, API documentation and architecture

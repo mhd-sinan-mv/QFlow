@@ -2,7 +2,7 @@ from django.contrib import admin
 
 
 
-from businesses.models import *
+from businesses.models import Business, BusinessMembership, Service
 
 @admin.register(Business)
 class BusinessAdmin(admin.ModelAdmin):
@@ -22,6 +22,7 @@ class ServiceAdmin(admin.ModelAdmin):
     list_display = (
         'name',
         'business',
+        'token_prefix',
         'estimated_duration',
         'is_active'
     )
