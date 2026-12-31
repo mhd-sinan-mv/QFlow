@@ -1,6 +1,30 @@
 .venv/
+venv/
 __pycache__/
+*.py[cod]
 *.pyc
-db.sqlite3
+
+# Local environment and secrets
 .env
+.env.*
+!.env.example
+
+# Databases
+db.sqlite3
+*.sqlite3
+*.sqlite3-journal
+
+# Static/media build and uploads (local/dev artifacts)
+staticfiles/
+media/
+
+# IDE/editor
 .vscode/
+.idea/
+*.swp
+*.swo
+
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini

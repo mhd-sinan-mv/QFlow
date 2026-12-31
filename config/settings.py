@@ -10,22 +10,101 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+def load_env_file(env_path):
+    """Load simple KEY=VALUE pairs from a .env file into os.environ.
+
+    Existing environment variables take precedence. Lines starting with '#'
+    and blank lines are ignored. Surrounding single/double quotes are stripped.
+    """
+    if not env_path.exists():
+        return
+
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("export "):
+            key = key[7:].strip()
+        value = value.strip()
+
+        if len(value) >= 2 and value[0] == value[-1] and value[0] in ('"', "'"):
+            value = value[1:-1]
+
+        os.environ.setdefault(key, value)
+
+
+load_env_file(BASE_DIR / ".env")
+
+
+def get_env(name, default=None):
+    """Return an environment variable or a default."""
+    value = os.environ.get(name)
+    if value is None:
+        return default
+    return value
+
+
+def get_bool_env(name, default=False):
+    """Parse a boolean environment variable."""
+    value = get_env(name)
+    if value is None:
+        return default
+
+    normalized = value.strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+
+    raise ImproperlyConfigured(
+        f"{name} must be a boolean value (true/false, 1/0, yes/no, on/off)."
+    )
+
+
+def get_list_env(name, default=None):
+    """Parse a comma-separated environment variable into a list."""
+    value = get_env(name)
+    if value is None:
+        return [] if default is None else list(default)
+
+    return [item.strip() for item in value.split(",") if item.strip()]
+
+
+def get_required_env(name):
+    """Return a required environment variable or fail safely."""
+    value = get_env(name)
+    if value is None or not value.strip():
+        raise ImproperlyConfigured(f"{name} environment variable is required.")
+    return value
 
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-%qi5kxcwt)cvl5b!!eiqg!a$ut7%)!ddm))owh6x+_aukcas=8'
+SECRET_KEY = get_required_env("SECRET_KEY")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = get_bool_env("DEBUG", default=False)
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = get_list_env("ALLOWED_HOSTS", default=[])
+
+if not DEBUG and "*" in ALLOWED_HOSTS:
+    raise ImproperlyConfigured(
+        "Unrestricted '*' is not allowed in ALLOWED_HOSTS when DEBUG is False."
+    )
 
 
 # Application definition
@@ -78,12 +157,31 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+DB_ENGINE = get_env("DB_ENGINE", "django.db.backends.sqlite3")
+
+if DB_ENGINE == "django.db.backends.sqlite3":
+    DB_NAME = get_env("DB_NAME", "db.sqlite3")
+    db_path = Path(DB_NAME)
+    if not db_path.is_absolute():
+        db_path = BASE_DIR / db_path
+
+    DATABASES = {
+        'default': {
+            'ENGINE': DB_ENGINE,
+            'NAME': db_path,
+        }
     }
-}
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': DB_ENGINE,
+            'NAME': get_required_env("DB_NAME"),
+            'USER': get_env("DB_USER", ""),
+            'PASSWORD': get_env("DB_PASSWORD", ""),
+            'HOST': get_env("DB_HOST", ""),
+            'PORT': get_env("DB_PORT", ""),
+        }
+    }
 
 
 # Password validation
@@ -121,16 +219,19 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+MEDIA_URL = '/media/'
+MEDIA_ROOT = BASE_DIR / 'media'
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+EMAIL_BACKEND = get_env(
+    'EMAIL_BACKEND',
+    'django.core.mail.backends.console.EmailBackend',
+)
 
 
 AUTH_USER_MODEL = 'accounts.User'
