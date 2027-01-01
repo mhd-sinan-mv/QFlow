@@ -1,0 +1,51 @@
+{% extends "accounts/base.html" %}
+{% block title %}Services | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Services</h1>
+  <p class="muted">{{ business.name }} — manage the services customers can queue for.</p>
+
+  <div class="actions" style="margin-bottom:16px;">
+    {% if can_manage_services %}
+      <a class="btn-link" href="{% url 'businesses:service_create' slug=business.slug %}">Add service</a>
+    {% endif %}
+    <a href="{% url 'businesses:detail' slug=business.slug %}">Back to business</a>
+  </div>
+
+  {% if services %}
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Name</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Prefix</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Duration</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Status</th>
+          {% if can_manage_services %}<th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Actions</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for service in services %}
+          <tr>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+              {{ service.name }}
+              {% if service.description %}<div class="muted" style="font-size:14px;">{{ service.description }}</div>{% endif %}
+            </td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ service.token_prefix|default:"—" }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ service.estimated_duration }} min</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{% if service.is_active %}Active{% else %}Inactive{% endif %}</td>
+            {% if can_manage_services %}
+              <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+                <a href="{% url 'businesses:service_edit' slug=business.slug service_id=service.pk %}">Edit</a>
+                <form class="inline-form" method="post" action="{% url 'businesses:service_toggle_status' slug=business.slug service_id=service.pk %}" style="display:inline; margin-left:8px;">
+                  {% csrf_token %}
+                  <button type="submit" class="secondary">{% if service.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No services yet.</p>
+  {% endif %}
+{% endblock %}

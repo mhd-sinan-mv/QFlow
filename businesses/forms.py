@@ -1,6 +1,7 @@
-﻿from django import forms
+from django import forms
+from django.core.exceptions import ValidationError
 
-from .models import Business
+from .models import Business, Service
 from .utils import PHONE_VALIDATOR, normalize_phone
 
 
@@ -52,3 +53,62 @@ class BusinessRegistrationForm(forms.ModelForm):
         phone = normalize_phone(self.cleaned_data.get("phone", ""))
         PHONE_VALIDATOR(phone)
         return phone
+
+
+class ServiceForm(forms.ModelForm):
+    class Meta:
+        model = Service
+        fields = [
+            "name",
+            "description",
+            "estimated_duration",
+            "token_prefix",
+            "is_active",
+        ]
+        widgets = {
+            "name": forms.TextInput(attrs={"maxlength": 150}),
+            "description": forms.Textarea(attrs={"rows": 3}),
+            "estimated_duration": forms.NumberInput(attrs={"min": 1}),
+            "token_prefix": forms.TextInput(attrs={"maxlength": 10, "placeholder": "e.g. DENT"}),
+        }
+        labels = {
+            "estimated_duration": "Estimated duration (minutes)",
+            "token_prefix": "Token prefix (optional)",
+        }
+
+    def __init__(self, *args, business=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.business = business
+        if self.business is not None:
+            self.instance.business = self.business
+        self.fields["token_prefix"].required = False
+
+    def clean_name(self):
+        name = self.cleaned_data.get("name", "").strip()
+        if not name:
+            raise forms.ValidationError("Service name is required.")
+        business = self.business or getattr(self.instance, "business_id", None) and self.instance.business
+        if business is not None:
+            qs = Service.objects.filter(business=business, name__iexact=name)
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise forms.ValidationError("A service with this name already exists for this business.")
+        return name
+
+    def clean_token_prefix(self):
+        prefix = (self.cleaned_data.get("token_prefix") or "").strip().upper()
+        business = self.business or (self.instance.business if getattr(self.instance, "business_id", None) else None)
+        if prefix and business is not None:
+            qs = Service.objects.filter(business=business, token_prefix=prefix)
+            if self.instance.pk:
+                qs = qs.exclude(pk=self.instance.pk)
+            if qs.exists():
+                raise forms.ValidationError("This token prefix is already used by another service in this business.")
+        return prefix
+
+    def clean_estimated_duration(self):
+        value = self.cleaned_data.get("estimated_duration")
+        if value is None or value < 1:
+            raise forms.ValidationError("Estimated duration must be at least 1 minute.")
+        return value

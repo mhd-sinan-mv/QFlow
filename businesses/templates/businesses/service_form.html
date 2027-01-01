@@ -1,0 +1,47 @@
+{% extends "accounts/base.html" %}
+{% block title %}{% if mode == "edit" %}Edit service{% else %}Add service{% endif %} | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>{% if mode == "edit" %}Edit service{% else %}Add service{% endif %}</h1>
+  <p class="muted">{{ business.name }}</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">Service name</label>
+      {{ form.name }}
+      {{ form.name.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.description.id_for_label }}">Description (optional)</label>
+      {{ form.description }}
+      {{ form.description.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.estimated_duration.id_for_label }}">Estimated duration (minutes)</label>
+      {{ form.estimated_duration }}
+      {{ form.estimated_duration.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.token_prefix.id_for_label }}">Token prefix (optional)</label>
+      {{ form.token_prefix }}
+      {{ form.token_prefix.errors }}
+      {% if form.token_prefix.help_text %}<div class="helptext">{{ form.token_prefix.help_text }}</div>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.is_active.id_for_label }}">{{ form.is_active }} Active</label>
+      {{ form.is_active.errors }}
+      <div class="helptext">Inactive services should not be offered for new bookings.</div>
+    </div>
+
+    <div class="actions">
+      <button type="submit">{% if mode == "edit" %}Save changes{% else %}Create service{% endif %}</button>
+      <a href="{% url 'businesses:service_list' slug=business.slug %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}
