@@ -61,6 +61,12 @@
     <strong>Currently serving:</strong>
     {% if serving_ticket %}
       {{ serving_ticket.display_token }}
+      {% if serving_elapsed_minutes is not None %}
+        — elapsed {{ serving_elapsed_minutes }} min
+      {% endif %}
+      {% if serving_called_local_text %}
+        (called at {{ serving_called_local_text }})
+      {% endif %}
     {% else %}
       None
     {% endif %}
@@ -88,11 +94,14 @@
   {% endif %}
 
   <h3>Waiting tickets</h3>
-  {% if waiting_tickets %}
+  <p class="muted">Estimated waiting times are approximate, not guaranteed.</p>
+  {% if waiting_entries %}
     <table style="width:100%; border-collapse:collapse;">
       <thead>
         <tr>
           <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Token</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Position</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Estimated wait (approx.)</th>
           <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Status</th>
           {% if can_queue_operations and session.status != 'CLOSED' %}
             <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Actions</th>
@@ -100,13 +109,23 @@
         </tr>
       </thead>
       <tbody>
-        {% for ticket in waiting_tickets %}
+        {% for entry in waiting_entries %}
           <tr>
-            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ ticket.display_token }}</td>
-            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ ticket.get_status_display }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ entry.ticket.display_token }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ entry.position }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+              {% if entry.eta_minutes is None %}
+                ETA unavailable — insufficient service history.
+              {% elif entry.eta_minutes == 0 %}
+                under 1 min
+              {% else %}
+                ~{{ entry.eta_minutes }} min
+              {% endif %}
+            </td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ entry.ticket.get_status_display }}</td>
             {% if can_queue_operations and session.status != 'CLOSED' %}
               <td style="padding:8px; border-bottom:1px solid #eef2f7;">
-                <form class="inline-form" method="post" action="{% url 'businesses:cancel_ticket' slug=business.slug session_id=session.pk ticket_id=ticket.pk %}">
+                <form class="inline-form" method="post" action="{% url 'businesses:cancel_ticket' slug=business.slug session_id=session.pk ticket_id=entry.ticket.pk %}">
                   {% csrf_token %}
                   <button type="submit" class="secondary">Cancel</button>
                 </form>

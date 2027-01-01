@@ -14,6 +14,7 @@ from businesses.permissions import (
 
 from .forms import QueueSessionCreateForm, SessionDateFilterForm, WalkInRegistrationForm
 from .models import QueueSession, QueueTicket
+from .queue_metrics import build_session_queue_metrics
 from .services import (
     QueueOperationError,
     call_next_ticket,
@@ -130,8 +131,10 @@ def session_detail(request, slug, session_id):
     for ticket in tickets:
         ticket.display_token = format_token_display(session.service, ticket.token_number)
 
-    serving_ticket = next((t for t in tickets if t.status == "SERVING"), None)
-    waiting_tickets = [t for t in tickets if t.status == "WAITING"]
+    metrics = build_session_queue_metrics(session, tickets=tickets)
+    serving_ticket = metrics["serving_ticket"]
+    waiting_entries = metrics["waiting_entries"]
+    waiting_tickets = [entry["ticket"] for entry in waiting_entries]
     can_queue_operations = has_business_permission(
         request.user, business, PERM_ACCESS_QUEUE_OPERATIONS
     )
@@ -157,6 +160,10 @@ def session_detail(request, slug, session_id):
             ),
             "serving_ticket": serving_ticket,
             "waiting_tickets": waiting_tickets,
+            "waiting_entries": waiting_entries,
+            "average_service_minutes": metrics["average_minutes"],
+            "serving_elapsed_minutes": metrics["serving_elapsed_minutes"],
+            "serving_called_local_text": metrics["serving_called_local_text"],
             "completed_count": sum(1 for t in tickets if t.status == "COMPLETED"),
             "skipped_count": sum(1 for t in tickets if t.status == "SKIPPED"),
             "cancelled_count": sum(1 for t in tickets if t.status == "CANCELLED"),
