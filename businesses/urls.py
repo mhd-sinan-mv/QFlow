@@ -1,12 +1,16 @@
 from django.urls import path
 
 from queue_management.views import (
+    call_next_view,
+    cancel_view,
+    complete_view,
     session_close,
     session_create,
     session_detail,
     session_list,
     session_pause,
     session_resume,
+    skip_view,
     walk_in_register,
 )
 
@@ -48,5 +52,25 @@ urlpatterns = [
         "<slug:slug>/sessions/<int:session_id>/walk-in/",
         walk_in_register,
         name="walk_in_register",
+    ),
+    path(
+        "<slug:slug>/sessions/<int:session_id>/call-next/",
+        call_next_view,
+        name="call_next_ticket",
+    ),
+    path(
+        "<slug:slug>/sessions/<int:session_id>/tickets/<int:ticket_id>/complete/",
+        complete_view,
+        name="complete_ticket",
+    ),
+    path(
+        "<slug:slug>/sessions/<int:session_id>/tickets/<int:ticket_id>/skip/",
+        skip_view,
+        name="skip_ticket",
+    ),
+    path(
+        "<slug:slug>/sessions/<int:session_id>/tickets/<int:ticket_id>/cancel/",
+        cancel_view,
+        name="cancel_ticket",
     ),
 ]

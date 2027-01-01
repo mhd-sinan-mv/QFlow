@@ -49,6 +49,77 @@
     </div>
   {% endif %}
 
+  <h2 style="margin-top:24px;">Live queue</h2>
+  <p class="muted">
+    Total issued tokens: {{ total_issued_tokens }} —
+    Completed: {{ completed_count }} —
+    Skipped: {{ skipped_count }} —
+    Cancelled: {{ cancelled_count }}
+  </p>
+
+  <p>
+    <strong>Currently serving:</strong>
+    {% if serving_ticket %}
+      {{ serving_ticket.display_token }}
+    {% else %}
+      None
+    {% endif %}
+  </p>
+
+  {% if can_queue_operations %}
+    <div class="actions" style="margin-bottom:16px;">
+      {% if session.status == 'OPEN' %}
+        <form class="inline-form" method="post" action="{% url 'businesses:call_next_ticket' slug=business.slug session_id=session.pk %}">
+          {% csrf_token %}
+          <button type="submit">Call Next</button>
+        </form>
+      {% endif %}
+      {% if serving_ticket and session.status != 'CLOSED' %}
+        <form class="inline-form" method="post" action="{% url 'businesses:complete_ticket' slug=business.slug session_id=session.pk ticket_id=serving_ticket.pk %}">
+          {% csrf_token %}
+          <button type="submit">Complete customer</button>
+        </form>
+        <form class="inline-form" method="post" action="{% url 'businesses:skip_ticket' slug=business.slug session_id=session.pk ticket_id=serving_ticket.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary">Skip customer</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <h3>Waiting tickets</h3>
+  {% if waiting_tickets %}
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Token</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Status</th>
+          {% if can_queue_operations and session.status != 'CLOSED' %}
+            <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Actions</th>
+          {% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for ticket in waiting_tickets %}
+          <tr>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ ticket.display_token }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ ticket.get_status_display }}</td>
+            {% if can_queue_operations and session.status != 'CLOSED' %}
+              <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+                <form class="inline-form" method="post" action="{% url 'businesses:cancel_ticket' slug=business.slug session_id=session.pk ticket_id=ticket.pk %}">
+                  {% csrf_token %}
+                  <button type="submit" class="secondary">Cancel</button>
+                </form>
+              </td>
+            {% endif %}
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No waiting tickets.</p>
+  {% endif %}
+
   <div class="actions">
     <a href="{% url 'businesses:session_list' slug=business.slug %}">Back to sessions</a>
   </div>

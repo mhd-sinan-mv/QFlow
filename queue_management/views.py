@@ -13,7 +13,14 @@ from businesses.permissions import (
 )
 
 from .forms import QueueSessionCreateForm, SessionDateFilterForm, WalkInRegistrationForm
-from .models import QueueSession
+from .models import QueueSession, QueueTicket
+from .services import (
+    QueueOperationError,
+    call_next_ticket,
+    cancel_ticket,
+    complete_ticket,
+    skip_ticket,
+)
 from .utils import (
     WalkInRegistrationError,
     format_token_display,
@@ -117,6 +124,17 @@ def session_create(request, slug):
 def session_detail(request, slug, session_id):
     business = request.business
     session = _get_tenant_session(business, session_id)
+    tickets = list(
+        session.tickets.select_related("customer").order_by("token_number", "pk")
+    )
+    for ticket in tickets:
+        ticket.display_token = format_token_display(session.service, ticket.token_number)
+
+    serving_ticket = next((t for t in tickets if t.status == "SERVING"), None)
+    waiting_tickets = [t for t in tickets if t.status == "WAITING"]
+    can_queue_operations = has_business_permission(
+        request.user, business, PERM_ACCESS_QUEUE_OPERATIONS
+    )
     return render(
         request,
         "queue_management/session_detail.html",
@@ -128,14 +146,21 @@ def session_detail(request, slug, session_id):
             "can_manage_sessions": has_business_permission(
                 request.user, business, PERM_MANAGE_SESSIONS
             ),
+            "can_queue_operations": can_queue_operations,
             "can_register_walk_in": (
-                has_business_permission(request.user, business, PERM_ACCESS_QUEUE_OPERATIONS)
+                can_queue_operations
                 and session.status == "OPEN"
                 and (
                     session.max_tokens is None
                     or session.last_token_number < session.max_tokens
                 )
             ),
+            "serving_ticket": serving_ticket,
+            "waiting_tickets": waiting_tickets,
+            "completed_count": sum(1 for t in tickets if t.status == "COMPLETED"),
+            "skipped_count": sum(1 for t in tickets if t.status == "SKIPPED"),
+            "cancelled_count": sum(1 for t in tickets if t.status == "CANCELLED"),
+            "total_issued_tokens": session.last_token_number,
         },
     )
 
@@ -254,4 +279,66 @@ def walk_in_register(request, slug, session_id):
             "error": error,
             "can_register": error is None,
         },
+    )
+
+
+def _run_queue_operation(request, business, session_id, operation, *, ticket_id=None):
+    """Validate tenant scope, call the service layer, and report the outcome."""
+    session = _get_tenant_session(business, session_id)
+    ticket = None
+    if ticket_id is not None:
+        ticket = get_object_or_404(
+            QueueTicket.objects.select_related("session", "session__service"),
+            pk=ticket_id,
+            session=session,
+            session__service__business=business,
+        )
+
+    try:
+        if ticket is None:
+            result = operation(session, request.user, business=business)
+        else:
+            result = operation(ticket, request.user, business=business)
+    except QueueOperationError as exc:
+        messages.error(request, str(exc))
+    else:
+        display = format_token_display(session.service, result.token_number)
+        messages.success(request, f"Token {display} was {result.status.lower()}.")
+
+    return redirect(
+        "businesses:session_detail",
+        slug=business.slug,
+        session_id=session.pk,
+    )
+
+
+@business_permission_required(PERM_ACCESS_QUEUE_OPERATIONS)
+@require_POST
+def call_next_view(request, slug, session_id):
+    return _run_queue_operation(
+        request, request.business, session_id, call_next_ticket
+    )
+
+
+@business_permission_required(PERM_ACCESS_QUEUE_OPERATIONS)
+@require_POST
+def complete_view(request, slug, session_id, ticket_id):
+    return _run_queue_operation(
+        request, request.business, session_id, complete_ticket, ticket_id=ticket_id
+    )
+
+
+@business_permission_required(PERM_ACCESS_QUEUE_OPERATIONS)
+@require_POST
+def skip_view(request, slug, session_id, ticket_id):
+    return _run_queue_operation(
+        request, request.business, session_id, skip_ticket, ticket_id=ticket_id
+    )
+
+
+@business_permission_required(PERM_ACCESS_QUEUE_OPERATIONS)
+@require_POST
+def cancel_view(request, slug, session_id, ticket_id):
+    return _run_queue_operation(
+        request, request.business, session_id, cancel_ticket, ticket_id=ticket_id
     )
