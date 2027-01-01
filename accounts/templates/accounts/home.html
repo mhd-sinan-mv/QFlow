@@ -1,0 +1,15 @@
+﻿{% extends "accounts/base.html" %}
+{% block title %}Home | QFlow{% endblock %}
+{% block content %}
+  <h1>Welcome to QFlow</h1>
+  <p class="muted">You are signed in. Business setup and queue tools will be added in upcoming parts.</p>
+
+  <dl>
+    <dt><strong>Username</strong></dt>
+    <dd>{{ user.username }}</dd>
+    <dt><strong>Email</strong></dt>
+    <dd>{{ user.email|default:"Not provided" }}</dd>
+  </dl>
+
+  <p class="muted">This is a temporary authenticated landing page for Part 03.</p>
+{% endblock %}

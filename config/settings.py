@@ -235,3 +235,9 @@ EMAIL_BACKEND = get_env(
 
 
 AUTH_USER_MODEL = 'accounts.User'
+# Authentication
+# https://docs.djangoproject.com/en/6.1/ref/settings/#login-url
+
+LOGIN_URL = 'accounts:login'
+LOGIN_REDIRECT_URL = 'accounts:home'
+LOGOUT_REDIRECT_URL = 'accounts:login'

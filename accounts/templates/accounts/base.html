@@ -1,0 +1,74 @@
+﻿{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}QFlow{% endblock %}</title>
+  <style>
+    :root { --bg:#f6f8fb; --card:#fff; --text:#1f2937; --muted:#6b7280; --line:#dbe3ee; --brand:#0f766e; --brand-dark:#115e59; --danger:#b42318; --danger-bg:#fef3f2; --success:#166534; --success-bg:#f0fdf4; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: Georgia, "Times New Roman", serif; background:linear-gradient(180deg,#eef6f5 0%, var(--bg) 100%); color:var(--text); }
+    .wrap { max-width: 760px; margin: 0 auto; padding: 24px 16px 48px; }
+    .brand { font-size: 28px; font-weight: 700; color: var(--brand-dark); text-decoration:none; }
+    .sub { color: var(--muted); margin: 6px 0 0; }
+    header { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; margin-bottom: 24px; }
+    .card { background:var(--card); border:1px solid var(--line); border-radius: 12px; padding: 24px; box-shadow: 0 8px 24px rgba(15,23,42,.04); }
+    h1 { margin:0 0 8px; font-size: 28px; }
+    p { line-height: 1.5; }
+    .muted { color: var(--muted); }
+    .messages { list-style:none; padding:0; margin:0 0 16px; }
+    .messages li { padding: 10px 12px; border-radius: 8px; margin-bottom: 8px; border:1px solid #d1e7dd; background: var(--success-bg); color: var(--success); }
+    .messages li.error { background: var(--danger-bg); color: var(--danger); border-color:#fecdca; }
+    .messages li.info { background:#eff6ff; color:#1d4ed8; border-color:#bfdbfe; }
+    form .field { margin-bottom: 14px; }
+    label { display:block; font-weight:600; margin-bottom: 6px; }
+    input { width:100%; padding:10px 12px; border:1px solid #cbd5e1; border-radius:8px; font: inherit; }
+    input:focus { outline:2px solid #99f6e4; border-color: var(--brand); }
+    .helptext { display:block; margin-top:6px; color:var(--muted); font-size: 14px; }
+    .helptext ul { margin:6px 0 0 18px; padding:0; }
+    .errorlist { list-style:none; padding:10px 12px; margin:6px 0 0; background:var(--danger-bg); color:var(--danger); border:1px solid #fecdca; border-radius:8px; }
+    .actions { display:flex; gap:12px; align-items:center; margin-top: 18px; flex-wrap:wrap; }
+    button, .btn-link { background:var(--brand); color:#fff; border:none; padding:10px 16px; border-radius:8px; font:inherit; cursor:pointer; text-decoration:none; display:inline-block; }
+    button:hover, .btn-link:hover { background:var(--brand-dark); }
+    button.secondary { background:#fff; color:var(--text); border:1px solid var(--line); }
+    a { color: var(--brand-dark); }
+    .nav { display:flex; gap:12px; align-items:center; }
+    .inline-form { margin:0; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div>
+        <a class="brand" href="{% url 'accounts:home' %}">QFlow</a>
+        <p class="sub">Digital queue management</p>
+      </div>
+      <div class="nav">
+        {% if user.is_authenticated %}
+          <span class="muted">Signed in as {{ user.username }}</span>
+          <form class="inline-form" method="post" action="{% url 'accounts:logout' %}">
+            {% csrf_token %}
+            <button type="submit" class="secondary">Sign out</button>
+          </form>
+        {% else %}
+          <a href="{% url 'accounts:login' %}">Sign in</a>
+          <a class="btn-link" href="{% url 'accounts:register' %}">Create account</a>
+        {% endif %}
+      </div>
+    </header>
+
+    {% if messages %}
+      <ul class="messages">
+        {% for message in messages %}
+          <li class="{{ message.tags }}">{{ message }}</li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+
+    <main class="card">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>

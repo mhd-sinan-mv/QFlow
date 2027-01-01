@@ -1,0 +1,32 @@
+﻿{% extends "accounts/base.html" %}
+{% block title %}Sign in | QFlow{% endblock %}
+{% block content %}
+  <h1>Sign in</h1>
+  <p class="muted">Use your QFlow username and password.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="{{ form.username.id_for_label }}">Username</label>
+      {{ form.username }}
+      {{ form.username.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.password.id_for_label }}">Password</label>
+      {{ form.password }}
+      {{ form.password.errors }}
+    </div>
+
+    {% if next %}
+      <input type="hidden" name="next" value="{{ next }}">
+    {% endif %}
+
+    <div class="actions">
+      <button type="submit">Sign in</button>
+      <span class="muted">Need an account? <a href="{% url 'accounts:register' %}">Create one</a></span>
+    </div>
+  </form>
+{% endblock %}
