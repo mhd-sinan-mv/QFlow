@@ -1,0 +1,58 @@
+{% extends "accounts/base.html" %}
+{% block title %}Members | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Business members</h1>
+  <p class="muted">{{ business.name }} — your role: {{ membership.get_role_display }}</p>
+
+  <div class="actions" style="margin-bottom:16px;">
+    {% if can_add_staff %}
+      <a class="btn-link" href="{% url 'businesses:member_add' slug=business.slug %}">Add existing user as staff</a>
+    {% endif %}
+    <a href="{% url 'businesses:service_list' slug=business.slug %}">Services</a>
+    <a href="{% url 'businesses:detail' slug=business.slug %}">Back to business</a>
+  </div>
+
+  <table style="width:100%; border-collapse:collapse;">
+    <thead>
+      <tr>
+        <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">User</th>
+        <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Email</th>
+        <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Role</th>
+        <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Status</th>
+        {% if can_manage_roles or can_manage_status %}
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Actions</th>
+        {% endif %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for member in members %}
+        <tr>
+          <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+            {{ member.user.username }}
+            {% if member.user_id == membership.user_id %}<span class="muted">(you)</span>{% endif %}
+          </td>
+          <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ member.user.email|default:"Not provided" }}</td>
+          <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ member.get_role_display }}</td>
+          <td style="padding:8px; border-bottom:1px solid #eef2f7;">{% if member.is_active %}Active{% else %}Inactive{% endif %}</td>
+          {% if can_manage_roles or can_manage_status %}
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+              {% if can_manage_roles and member.role != "OWNER" and member.user_id != membership.user_id %}
+                <form class="inline-form" method="post" action="{% url 'businesses:member_change_role' slug=business.slug membership_id=member.pk %}" style="display:inline;">
+                  {% csrf_token %}
+                  <input type="hidden" name="role" value="{% if member.role == 'MANAGER' %}STAFF{% else %}MANAGER{% endif %}">
+                  <button type="submit" class="secondary">{% if member.role == 'MANAGER' %}Demote to Staff{% else %}Promote to Manager{% endif %}</button>
+                </form>
+              {% endif %}
+              {% if can_manage_status and member.role != "OWNER" and member.user_id != membership.user_id %}
+                <form class="inline-form" method="post" action="{% url 'businesses:member_toggle_status' slug=business.slug membership_id=member.pk %}" style="display:inline; margin-left:8px;">
+                  {% csrf_token %}
+                  <button type="submit" class="secondary">{% if member.is_active %}Deactivate{% else %}Activate{% endif %}</button>
+                </form>
+              {% endif %}
+            </td>
+          {% endif %}
+        </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endblock %}

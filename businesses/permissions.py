@@ -24,6 +24,10 @@ ALL_ROLES = (ROLE_OWNER, ROLE_MANAGER, ROLE_STAFF)
 PERM_VIEW_BUSINESS = "view_business"
 PERM_EDIT_BUSINESS = "edit_business"
 PERM_MANAGE_MEMBERSHIPS = "manage_memberships"
+PERM_VIEW_MEMBERSHIPS = "view_memberships"
+PERM_ADD_STAFF_MEMBERS = "add_staff_members"
+PERM_MANAGE_MEMBER_ROLES = "manage_member_roles"
+PERM_MANAGE_MEMBER_STATUS = "manage_member_status"
 PERM_MANAGE_SERVICES = "manage_services"
 PERM_ACCESS_QUEUE_OPERATIONS = "access_queue_operations"
 PERM_MANAGE_BUSINESS_SETTINGS = "manage_business_settings"
@@ -35,6 +39,10 @@ ROLE_PERMISSIONS = {
         PERM_VIEW_BUSINESS,
         PERM_EDIT_BUSINESS,
         PERM_MANAGE_MEMBERSHIPS,
+        PERM_VIEW_MEMBERSHIPS,
+        PERM_ADD_STAFF_MEMBERS,
+        PERM_MANAGE_MEMBER_ROLES,
+        PERM_MANAGE_MEMBER_STATUS,
         PERM_MANAGE_SERVICES,
         PERM_ACCESS_QUEUE_OPERATIONS,
         PERM_MANAGE_BUSINESS_SETTINGS,
@@ -42,6 +50,8 @@ ROLE_PERMISSIONS = {
     },
     ROLE_MANAGER: {
         PERM_VIEW_BUSINESS,
+        PERM_VIEW_MEMBERSHIPS,
+        PERM_ADD_STAFF_MEMBERS,
         PERM_MANAGE_SERVICES,
         PERM_ACCESS_QUEUE_OPERATIONS,
         PERM_VIEW_OPERATIONAL_INFO,
@@ -158,15 +168,7 @@ def business_role_required(*roles, slug_kwarg="slug"):
 
 def business_permission_required(permission, *, slug_kwarg="slug"):
     """Require active membership with a specific permission for the business."""
-    known_permissions = {
-        PERM_VIEW_BUSINESS,
-        PERM_EDIT_BUSINESS,
-        PERM_MANAGE_MEMBERSHIPS,
-        PERM_MANAGE_SERVICES,
-        PERM_ACCESS_QUEUE_OPERATIONS,
-        PERM_MANAGE_BUSINESS_SETTINGS,
-        PERM_VIEW_OPERATIONAL_INFO,
-    }
+    known_permissions = set().union(*ROLE_PERMISSIONS.values())
     if permission not in known_permissions:
         raise ValueError(f"Unknown permission: {permission}")
     return business_membership_required(slug_kwarg=slug_kwarg, permission=permission)

@@ -1,0 +1,23 @@
+{% extends "accounts/base.html" %}
+{% block title %}Add member | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Add existing user as staff</h1>
+  <p class="muted">{{ business.name }} — new members are added with the STAFF role.</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="{{ form.identifier.id_for_label }}">Username or email</label>
+      {{ form.identifier }}
+      {{ form.identifier.errors }}
+      <div class="helptext">Enter an existing QFlow account. This form does not create new accounts.</div>
+    </div>
+
+    <div class="actions">
+      <button type="submit">Add as staff</button>
+      <a href="{% url 'businesses:member_list' slug=business.slug %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}

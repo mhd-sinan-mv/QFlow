@@ -1,15 +1,21 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import BusinessRegistrationForm, ServiceForm
+from .forms import AddStaffMemberForm, BusinessRegistrationForm, MemberRoleForm, ServiceForm
 from .models import BusinessMembership, Service
 from .permissions import (
+    PERM_ADD_STAFF_MEMBERS,
+    PERM_MANAGE_MEMBER_ROLES,
+    PERM_MANAGE_MEMBER_STATUS,
     PERM_MANAGE_SERVICES,
     PERM_VIEW_BUSINESS,
+    PERM_VIEW_MEMBERSHIPS,
+    ROLE_OWNER,
+    ROLE_STAFF,
     business_permission_required,
     has_business_permission,
 )
@@ -51,7 +57,13 @@ def business_detail(request, slug):
     return render(
         request,
         "businesses/detail.html",
-        {"business": membership.business, "membership": membership},
+        {
+            "business": membership.business,
+            "membership": membership,
+            "can_view_memberships": has_business_permission(
+                request.user, membership.business, PERM_VIEW_MEMBERSHIPS
+            ),
+        },
     )
 
 
@@ -153,3 +165,133 @@ def service_toggle_status(request, slug, service_id):
     else:
         messages.success(request, f'Service "{service.name}" was deactivated.')
     return redirect("businesses:service_list", slug=business.slug)
+
+
+def _assert_active_owner_exists(business):
+    """Guard against leaving a business without an active OWNER.
+
+    Called inside an atomic block so a failed guard rolls back the change.
+    """
+    if not BusinessMembership.objects.filter(
+        business=business, role=ROLE_OWNER, is_active=True
+    ).exists():
+        raise PermissionDenied("A business must retain at least one active owner.")
+
+
+@business_permission_required(PERM_VIEW_MEMBERSHIPS)
+def member_list(request, slug):
+    business = request.business
+    members = (
+        BusinessMembership.objects.filter(business=business)
+        .select_related("user")
+        .order_by("role", "user__username", "pk")
+    )
+    return render(
+        request,
+        "businesses/member_list.html",
+        {
+            "business": business,
+            "membership": request.business_membership,
+            "members": members,
+            "can_add_staff": has_business_permission(request.user, business, PERM_ADD_STAFF_MEMBERS),
+            "can_manage_roles": has_business_permission(request.user, business, PERM_MANAGE_MEMBER_ROLES),
+            "can_manage_status": has_business_permission(request.user, business, PERM_MANAGE_MEMBER_STATUS),
+        },
+    )
+
+
+@business_permission_required(PERM_ADD_STAFF_MEMBERS)
+def member_add(request, slug):
+    business = request.business
+    if request.method == "POST":
+        form = AddStaffMemberForm(request.POST, business=business)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    BusinessMembership.objects.create(
+                        user=form.selected_user,
+                        business=business,
+                        role=ROLE_STAFF,
+                        is_active=True,
+                    )
+            except IntegrityError:
+                form.add_error(None, "That user is already a member of this business.")
+            else:
+                messages.success(
+                    request,
+                    f'"{form.selected_user.username}" was added as STAFF to "{business.name}".',
+                )
+                return redirect("businesses:member_list", slug=business.slug)
+    else:
+        form = AddStaffMemberForm(business=business)
+    return render(
+        request,
+        "businesses/member_add.html",
+        {"business": business, "membership": request.business_membership, "form": form},
+    )
+
+
+@business_permission_required(PERM_MANAGE_MEMBER_ROLES)
+@require_POST
+def member_change_role(request, slug, membership_id):
+    business = request.business
+    with transaction.atomic():
+        membership = get_object_or_404(
+            BusinessMembership.objects.select_for_update(),
+            pk=membership_id,
+            business=business,
+        )
+        form = MemberRoleForm(
+            request.POST, membership=membership, acting_user=request.user
+        )
+        if not form.is_valid():
+            raise PermissionDenied("You do not have permission to make that role change.")
+
+        updated = BusinessMembership.objects.filter(
+            pk=membership.pk,
+            business=business,
+            role=membership.role,
+        ).update(role=form.cleaned_data["role"])
+        if updated != 1:
+            raise PermissionDenied("Membership changed; please reload and try again.")
+
+        _assert_active_owner_exists(business)
+
+    messages.success(
+        request,
+        f'"{membership.user.username}" is now {form.cleaned_data["role"]}.',
+    )
+    return redirect("businesses:member_list", slug=business.slug)
+
+
+@business_permission_required(PERM_MANAGE_MEMBER_STATUS)
+@require_POST
+def member_toggle_status(request, slug, membership_id):
+    business = request.business
+    with transaction.atomic():
+        membership = get_object_or_404(
+            BusinessMembership.objects.select_for_update(),
+            pk=membership_id,
+            business=business,
+        )
+        if membership.role == ROLE_OWNER:
+            raise PermissionDenied("An owner's membership cannot be deactivated here.")
+        if membership.user_id == request.user.pk:
+            raise PermissionDenied("You cannot change your own membership status.")
+
+        new_status = not membership.is_active
+        updated = BusinessMembership.objects.filter(
+            pk=membership.pk,
+            business=business,
+            is_active=membership.is_active,
+        ).update(is_active=new_status)
+        if updated != 1:
+            raise PermissionDenied("Membership changed; please reload and try again.")
+
+        _assert_active_owner_exists(business)
+
+    if new_status:
+        messages.success(request, f'"{membership.user.username}" was reactivated.')
+    else:
+        messages.success(request, f'"{membership.user.username}" was deactivated.')
+    return redirect("businesses:member_list", slug=business.slug)

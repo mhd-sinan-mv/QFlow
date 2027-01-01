@@ -1,7 +1,10 @@
 from django import forms
+from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
-from .models import Business, Service
+from .models import Business, BusinessMembership, Service
+from .permissions import ROLE_MANAGER, ROLE_OWNER, ROLE_STAFF
 from .utils import PHONE_VALIDATOR, normalize_phone
 
 
@@ -112,3 +115,78 @@ class ServiceForm(forms.ModelForm):
         if value is None or value < 1:
             raise forms.ValidationError("Estimated duration must be at least 1 minute.")
         return value
+
+
+class AddStaffMemberForm(forms.Form):
+    """Add an existing QFlow user as an active STAFF member of one business."""
+
+    identifier = forms.CharField(
+        label="Username or email",
+        max_length=254,
+        widget=forms.TextInput(attrs={"placeholder": "username or email@example.com"}),
+    )
+
+    def __init__(self, *args, business=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.business = business
+        self.selected_user = None
+
+    def clean_identifier(self):
+        identifier = self.cleaned_data["identifier"].strip()
+        if not identifier:
+            raise forms.ValidationError("Enter an existing user's username or email.")
+
+        user_model = get_user_model()
+        matches = list(
+            user_model.objects.filter(Q(username=identifier) | Q(email__iexact=identifier))[:2]
+        )
+        if not matches:
+            matches = list(user_model.objects.filter(username__iexact=identifier)[:2])
+
+        if not matches:
+            raise forms.ValidationError("No QFlow account matches that username or email.")
+        if len(matches) > 1:
+            raise forms.ValidationError("More than one account matches that identifier. Use an exact username or email.")
+
+        user = matches[0]
+        if self.business is not None and BusinessMembership.objects.filter(
+            user=user, business=self.business
+        ).exists():
+            raise forms.ValidationError("This user is already a member of this business.")
+
+        self.selected_user = user
+        return identifier
+
+
+class MemberRoleForm(forms.Form):
+    """Change an existing STAFF/MANAGER membership role within one business."""
+
+    ROLE_CHOICES = [
+        (ROLE_STAFF, "Staff"),
+        (ROLE_MANAGER, "Manager"),
+    ]
+
+    role = forms.ChoiceField(
+        label="Role",
+        choices=ROLE_CHOICES,
+        widget=forms.Select(),
+    )
+
+    def __init__(self, *args, membership=None, acting_user=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.membership = membership
+        self.acting_user = acting_user
+
+    def clean_role(self):
+        role = self.cleaned_data["role"]
+        if role == ROLE_OWNER or role not in {ROLE_STAFF, ROLE_MANAGER}:
+            raise forms.ValidationError("Ownership cannot be assigned through staff management.")
+        if self.membership is None:
+            raise forms.ValidationError("Membership not found.")
+        if self.membership.role == ROLE_OWNER:
+            raise forms.ValidationError("An owner's role cannot be changed here.")
+        if self.acting_user is not None and self.membership.user_id == self.acting_user.pk:
+            raise forms.ValidationError("You cannot change your own role.")
+        if role == self.membership.role:
+            raise forms.ValidationError("The member already has that role.")
+        return role
