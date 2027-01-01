@@ -19,6 +19,7 @@
 
   <div class="actions">
     <a class="btn-link" href="{% url 'businesses:service_list' slug=business.slug %}">Manage services</a>
+    <a class="btn-link" href="{% url 'businesses:session_list' slug=business.slug %}">Queue sessions</a>
     {% if can_view_memberships %}
       <a class="btn-link" href="{% url 'businesses:member_list' slug=business.slug %}">Manage members</a>
     {% endif %}

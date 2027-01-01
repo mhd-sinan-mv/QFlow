@@ -1,0 +1,49 @@
+{% extends "accounts/base.html" %}
+{% block title %}Session details | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Queue session</h1>
+  <p class="muted">{{ business.name }} — {{ session.service.name }}</p>
+
+  <dl>
+    <dt><strong>Business</strong></dt>
+    <dd>{{ business.name }}</dd>
+    <dt><strong>Service</strong></dt>
+    <dd>{{ session.service.name }}</dd>
+    <dt><strong>Session date</strong></dt>
+    <dd>{{ session.session_date|date:"Y-m-d" }}</dd>
+    <dt><strong>Status</strong></dt>
+    <dd>{{ session.get_status_display }}</dd>
+    <dt><strong>Maximum tokens</strong></dt>
+    <dd>{{ session.max_tokens|default:"No limit" }}</dd>
+    <dt><strong>Last token number</strong></dt>
+    <dd>{{ session.last_token_number }}</dd>
+    <dt><strong>Business time zone</strong></dt>
+    <dd>{{ business.time_zone }}</dd>
+  </dl>
+
+  {% if can_manage_sessions %}
+    <div class="actions">
+      {% if session.status == 'OPEN' %}
+        <form class="inline-form" method="post" action="{% url 'businesses:session_pause' slug=business.slug session_id=session.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary">Pause session</button>
+        </form>
+      {% elif session.status == 'PAUSED' %}
+        <form class="inline-form" method="post" action="{% url 'businesses:session_resume' slug=business.slug session_id=session.pk %}">
+          {% csrf_token %}
+          <button type="submit">Resume session</button>
+        </form>
+      {% endif %}
+      {% if session.status != 'CLOSED' %}
+        <form class="inline-form" method="post" action="{% url 'businesses:session_close' slug=business.slug session_id=session.pk %}">
+          {% csrf_token %}
+          <button type="submit" class="secondary">Close session</button>
+        </form>
+      {% endif %}
+    </div>
+  {% endif %}
+
+  <div class="actions">
+    <a href="{% url 'businesses:session_list' slug=business.slug %}">Back to sessions</a>
+  </div>
+{% endblock %}

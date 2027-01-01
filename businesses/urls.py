@@ -1,5 +1,14 @@
 from django.urls import path
 
+from queue_management.views import (
+    session_close,
+    session_create,
+    session_detail,
+    session_list,
+    session_pause,
+    session_resume,
+)
+
 from .views import (
     business_detail,
     business_settings,
@@ -28,4 +37,10 @@ urlpatterns = [
     path("<slug:slug>/members/add/", member_add, name="member_add"),
     path("<slug:slug>/members/<int:membership_id>/change-role/", member_change_role, name="member_change_role"),
     path("<slug:slug>/members/<int:membership_id>/toggle-status/", member_toggle_status, name="member_toggle_status"),
+    path("<slug:slug>/sessions/", session_list, name="session_list"),
+    path("<slug:slug>/sessions/create/", session_create, name="session_create"),
+    path("<slug:slug>/sessions/<int:session_id>/", session_detail, name="session_detail"),
+    path("<slug:slug>/sessions/<int:session_id>/pause/", session_pause, name="session_pause"),
+    path("<slug:slug>/sessions/<int:session_id>/resume/", session_resume, name="session_resume"),
+    path("<slug:slug>/sessions/<int:session_id>/close/", session_close, name="session_close"),
 ]

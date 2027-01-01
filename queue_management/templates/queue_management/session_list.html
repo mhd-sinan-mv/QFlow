@@ -1,0 +1,57 @@
+{% extends "accounts/base.html" %}
+{% block title %}Queue sessions | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Queue sessions</h1>
+  <p class="muted">{{ business.name }} — business-local date: {{ today|date:"Y-m-d" }} ({{ business.time_zone }})</p>
+
+  <div class="actions" style="margin-bottom:16px;">
+    {% if can_manage_sessions %}
+      <a class="btn-link" href="{% url 'businesses:session_create' slug=business.slug %}">Create session</a>
+    {% endif %}
+    <a href="{% url 'businesses:detail' slug=business.slug %}">Back to business</a>
+  </div>
+
+  <form method="get" style="margin-bottom:16px;">
+    {{ filter_form.non_field_errors }}
+    <div class="field">
+      <label for="{{ filter_form.date.id_for_label }}">{{ filter_form.date.label }}</label>
+      {{ filter_form.date }}
+      {{ filter_form.date.errors }}
+    </div>
+    <div class="actions" style="margin-top:8px;">
+      <button type="submit" class="secondary">Filter</button>
+      {% if selected_date %}<a href="{% url 'businesses:session_list' slug=business.slug %}">Clear filter</a>{% endif %}
+    </div>
+  </form>
+
+  {% if sessions %}
+    <table style="width:100%; border-collapse:collapse;">
+      <thead>
+        <tr>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Service</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Session date</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Status</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Max tokens</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Last token</th>
+          <th style="text-align:left; padding:8px; border-bottom:1px solid var(--line);">Details</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for session in sessions %}
+          <tr>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ session.service.name }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ session.session_date|date:"Y-m-d" }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ session.get_status_display }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ session.max_tokens|default:"—" }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">{{ session.last_token_number }}</td>
+            <td style="padding:8px; border-bottom:1px solid #eef2f7;">
+              <a href="{% url 'businesses:session_detail' slug=business.slug session_id=session.pk %}">View</a>
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No sessions found.</p>
+  {% endif %}
+{% endblock %}

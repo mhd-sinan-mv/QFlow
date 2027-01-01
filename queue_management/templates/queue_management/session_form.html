@@ -1,0 +1,23 @@
+{% extends "accounts/base.html" %}
+{% block title %}Create queue session | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Create queue session</h1>
+  <p class="muted">{{ business.name }} — session date is automatically set to the business-local date: <strong>{{ today|date:"Y-m-d" }}</strong> ({{ business.time_zone }}).</p>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+        {% if field.help_text %}<div class="helptext">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+    <div class="actions">
+      <button type="submit">Create session</button>
+      <a href="{% url 'businesses:session_list' slug=business.slug %}">Back to sessions</a>
+    </div>
+  </form>
+{% endblock %}

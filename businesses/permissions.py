@@ -32,6 +32,8 @@ PERM_MANAGE_SERVICES = "manage_services"
 PERM_ACCESS_QUEUE_OPERATIONS = "access_queue_operations"
 PERM_MANAGE_BUSINESS_SETTINGS = "manage_business_settings"
 PERM_VIEW_OPERATIONAL_INFO = "view_operational_info"
+PERM_VIEW_SESSIONS = "view_sessions"
+PERM_MANAGE_SESSIONS = "manage_sessions"
 
 # Initial permission matrix (Part 05 foundation).
 ROLE_PERMISSIONS = {
@@ -47,6 +49,8 @@ ROLE_PERMISSIONS = {
         PERM_ACCESS_QUEUE_OPERATIONS,
         PERM_MANAGE_BUSINESS_SETTINGS,
         PERM_VIEW_OPERATIONAL_INFO,
+        PERM_VIEW_SESSIONS,
+        PERM_MANAGE_SESSIONS,
     },
     ROLE_MANAGER: {
         PERM_VIEW_BUSINESS,
@@ -55,11 +59,14 @@ ROLE_PERMISSIONS = {
         PERM_MANAGE_SERVICES,
         PERM_ACCESS_QUEUE_OPERATIONS,
         PERM_VIEW_OPERATIONAL_INFO,
+        PERM_VIEW_SESSIONS,
+        PERM_MANAGE_SESSIONS,
     },
     ROLE_STAFF: {
         PERM_VIEW_BUSINESS,
         PERM_ACCESS_QUEUE_OPERATIONS,
         PERM_VIEW_OPERATIONAL_INFO,
+        PERM_VIEW_SESSIONS,
     },
 }
 
