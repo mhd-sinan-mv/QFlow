@@ -1,8 +1,8 @@
-﻿{% extends "accounts/base.html" %}
+{% extends "accounts/base.html" %}
 {% block title %}Home | QFlow{% endblock %}
 {% block content %}
   <h1>Welcome to QFlow</h1>
-  <p class="muted">You are signed in. Business setup and queue tools will be added in upcoming parts.</p>
+  <p class="muted">You are signed in. Register a business to get started.</p>
 
   <dl>
     <dt><strong>Username</strong></dt>
@@ -11,5 +11,7 @@
     <dd>{{ user.email|default:"Not provided" }}</dd>
   </dl>
 
-  <p class="muted">This is a temporary authenticated landing page for Part 03.</p>
+  <div class="actions">
+    <a class="btn-link" href="{% url 'businesses:register' %}">Register a business</a>
+  </div>
 {% endblock %}

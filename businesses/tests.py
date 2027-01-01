@@ -1,7 +1,10 @@
+﻿from unittest.mock import patch
+
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
 from django.test import TestCase
+from django.urls import resolve, reverse
 
 from .models import Business, BusinessMembership, Service
 from .utils import normalize_phone
@@ -193,3 +196,156 @@ class ServiceTokenPrefixTests(TestCase):
         other.full_clean()
         other.save()
         self.assertEqual(Service.objects.filter(token_prefix='DENT').count(), 2)
+
+
+class BusinessURLTests(TestCase):
+    def test_business_register_url_resolves(self):
+        self.assertEqual(resolve('/businesses/register/').view_name, 'businesses:register')
+        self.assertEqual(reverse('businesses:register'), '/businesses/register/')
+
+
+class BusinessRegistrationTests(TestCase):
+    def setUp(self):
+        self.user = get_user_model().objects.create_user(
+            username='owner1',
+            email='owner1@example.com',
+            password='StrongPass!2345',
+        )
+        self.other_user = get_user_model().objects.create_user(
+            username='owner2',
+            email='owner2@example.com',
+            password='StrongPass!2345',
+        )
+
+    def valid_payload(self, **overrides):
+        payload = {
+            'name': 'Sunrise Dental',
+            'business_type': 'Dental clinic',
+            'phone': '+1 (555) 111-2222',
+            'email': 'clinic@example.com',
+            'address': '123 Main St',
+            'description': 'Family dental care',
+        }
+        payload.update(overrides)
+        return payload
+
+    def test_anonymous_user_cannot_access_registration_page(self):
+        response = self.client.get(reverse('businesses:register'))
+        self.assertRedirects(response, '/accounts/login/?next=/businesses/register/')
+
+    def test_anonymous_post_does_not_create_business(self):
+        response = self.client.post(reverse('businesses:register'), self.valid_payload())
+        self.assertRedirects(response, '/accounts/login/?next=/businesses/register/')
+        self.assertEqual(Business.objects.count(), 0)
+        self.assertEqual(BusinessMembership.objects.count(), 0)
+
+    def test_authenticated_user_can_access_form(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('businesses:register'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Register a business')
+        self.assertContains(response, 'csrfmiddlewaretoken')
+
+    def test_valid_registration_creates_business_and_active_owner_membership(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse('businesses:register'), self.valid_payload())
+
+        business = Business.objects.get(name='Sunrise Dental')
+        membership = BusinessMembership.objects.get(user=self.user, business=business)
+
+        self.assertRedirects(response, reverse('businesses:detail', kwargs={'slug': business.slug}))
+        self.assertEqual(business.business_type, 'Dental clinic')
+        self.assertEqual(business.phone, '+15551112222')  # normalized by model
+        self.assertEqual(business.email, 'clinic@example.com')
+        self.assertTrue(business.is_active)
+        self.assertEqual(membership.role, 'OWNER')
+        self.assertTrue(membership.is_active)
+
+    def test_invalid_input_does_not_create_records(self):
+        self.client.force_login(self.user)
+        payload = self.valid_payload(name='', phone='not-a-phone')
+        response = self.client.post(reverse('businesses:register'), payload)
+
+        self.assertEqual(response.status_code, 200)
+        form = response.context['form']
+        self.assertIn('name', form.errors)
+        self.assertIn('phone', form.errors)
+        self.assertEqual(Business.objects.count(), 0)
+        self.assertEqual(BusinessMembership.objects.count(), 0)
+
+    def test_owner_cannot_be_supplied_via_post_data(self):
+        self.client.force_login(self.user)
+        payload = self.valid_payload()
+        payload['user'] = str(self.other_user.pk)
+        payload['owner'] = str(self.other_user.pk)
+
+        self.client.post(reverse('businesses:register'), payload)
+
+        business = Business.objects.get(name='Sunrise Dental')
+        self.assertEqual(BusinessMembership.objects.count(), 1)
+        membership = BusinessMembership.objects.get(business=business)
+        self.assertEqual(membership.user, self.user)
+        self.assertNotEqual(membership.user, self.other_user)
+
+    def test_user_can_register_more_than_one_business(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('businesses:register'), self.valid_payload(name='Clinic One', phone='1111111111'))
+        self.client.post(reverse('businesses:register'), self.valid_payload(name='Clinic Two', phone='2222222222'))
+
+        self.assertEqual(Business.objects.count(), 2)
+        memberships = BusinessMembership.objects.filter(user=self.user, role='OWNER', is_active=True)
+        self.assertEqual(memberships.count(), 2)
+        self.assertEqual(memberships.values('business').distinct().count(), 2)
+
+    def test_duplicate_business_names_are_allowed_and_slugs_remain_unique(self):
+        self.client.force_login(self.user)
+        self.client.post(reverse('businesses:register'), self.valid_payload(name='Same Name', phone='1111111111'))
+        self.client.post(reverse('businesses:register'), self.valid_payload(name='Same Name', phone='2222222222'))
+
+        businesses = list(Business.objects.order_by('id'))
+        self.assertEqual(len(businesses), 2)
+        self.assertNotEqual(businesses[0].slug, businesses[1].slug)
+
+    def test_failed_membership_creation_rolls_back_business_creation(self):
+        self.client.force_login(self.user)
+        with patch('businesses.views.BusinessMembership.objects.create', side_effect=IntegrityError('boom')):
+            response = self.client.post(reverse('businesses:register'), self.valid_payload())
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'could not be registered')
+        self.assertEqual(Business.objects.count(), 0)
+        self.assertEqual(BusinessMembership.objects.count(), 0)
+
+    def test_existing_membership_records_not_modified(self):
+        self.client.force_login(self.user)
+        existing_business = Business.objects.create(name='Existing', business_type='Salon', phone='9999999999')
+        existing_membership = BusinessMembership.objects.create(
+            user=self.other_user,
+            business=existing_business,
+            role='MANAGER',
+            is_active=True,
+        )
+        before_joined = existing_membership.joined_at
+
+        self.client.post(reverse('businesses:register'), self.valid_payload(name='New Business', phone='8888888888'))
+
+        existing_membership.refresh_from_db()
+        self.assertEqual(existing_membership.user, self.other_user)
+        self.assertEqual(existing_membership.role, 'MANAGER')
+        self.assertTrue(existing_membership.is_active)
+        self.assertEqual(existing_membership.joined_at, before_joined)
+        self.assertEqual(BusinessMembership.objects.filter(business=existing_business).count(), 1)
+
+    def test_business_detail_only_visible_to_active_members(self):
+        business = Business.objects.create(name='Private Biz', business_type='Clinic', phone='7777777777')
+        BusinessMembership.objects.create(user=self.user, business=business, role='OWNER', is_active=True)
+
+        self.client.force_login(self.other_user)
+        response = self.client.get(reverse('businesses:detail', kwargs={'slug': business.slug}))
+        self.assertEqual(response.status_code, 404)
+
+        self.client.force_login(self.user)
+        response = self.client.get(reverse('businesses:detail', kwargs={'slug': business.slug}))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Private Biz')
+        self.assertContains(response, 'Owner')

@@ -1,0 +1,24 @@
+{% extends "accounts/base.html" %}
+{% block title %}{{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>{{ business.name }}</h1>
+  <p class="muted">Business registration is complete. This is a temporary confirmation page.</p>
+
+  <dl>
+    <dt><strong>Business type</strong></dt>
+    <dd>{{ business.business_type }}</dd>
+    <dt><strong>Phone</strong></dt>
+    <dd>{{ business.phone }}</dd>
+    <dt><strong>Email</strong></dt>
+    <dd>{{ business.email|default:"Not provided" }}</dd>
+    <dt><strong>Address</strong></dt>
+    <dd>{{ business.address|default:"Not provided" }}</dd>
+    <dt><strong>Your role</strong></dt>
+    <dd>{{ membership.get_role_display }}</dd>
+  </dl>
+
+  <div class="actions">
+    <a class="btn-link" href="{% url 'businesses:register' %}">Register another business</a>
+    <a href="{% url 'accounts:home' %}">Back to home</a>
+  </div>
+{% endblock %}

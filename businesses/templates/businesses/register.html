@@ -1,0 +1,59 @@
+{% extends "accounts/base.html" %}
+{% block title %}Register business | QFlow{% endblock %}
+{% block content %}
+  <h1>Register a business</h1>
+  <p class="muted">Create a business profile. You will be added as the owner.</p>
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    <div class="field">
+      <label for="{{ form.name.id_for_label }}">Business name</label>
+      {{ form.name }}
+      {{ form.name.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.business_type.id_for_label }}">Business type</label>
+      {{ form.business_type }}
+      {{ form.business_type.errors }}
+      <div class="helptext">Example: dental clinic, diagnostic centre, salon, service centre.</div>
+    </div>
+
+    <div class="field">
+      <label for="{{ form.phone.id_for_label }}">Phone number</label>
+      {{ form.phone }}
+      {{ form.phone.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.email.id_for_label }}">Business email (optional)</label>
+      {{ form.email }}
+      {{ form.email.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.address.id_for_label }}">Address (optional)</label>
+      {{ form.address }}
+      {{ form.address.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.description.id_for_label }}">Description (optional)</label>
+      {{ form.description }}
+      {{ form.description.errors }}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.logo.id_for_label }}">Logo (optional)</label>
+      {{ form.logo }}
+      {{ form.logo.errors }}
+    </div>
+
+    <div class="actions">
+      <button type="submit">Register business</button>
+      <a href="{% url 'accounts:home' %}">Cancel</a>
+    </div>
+  </form>
+{% endblock %}
