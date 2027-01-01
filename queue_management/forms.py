@@ -1,6 +1,7 @@
 from django import forms
 
 from businesses.models import Service
+from businesses.utils import PHONE_VALIDATOR, normalize_phone
 
 from .models import QueueSession
 
@@ -43,6 +44,32 @@ class QueueSessionCreateForm(forms.ModelForm):
         if value < 1:
             raise forms.ValidationError("Maximum tokens must be greater than zero.")
         return value
+
+
+class WalkInRegistrationForm(forms.Form):
+    """Collect only customer name and phone for a walk-in ticket."""
+
+    name = forms.CharField(
+        max_length=150,
+        widget=forms.TextInput(attrs={"maxlength": 150, "placeholder": "Customer name"}),
+    )
+    phone = forms.CharField(
+        max_length=32,
+        widget=forms.TextInput(
+            attrs={"maxlength": 32, "placeholder": "+1234567890", "inputmode": "tel"}
+        ),
+    )
+
+    def clean_name(self):
+        name = self.cleaned_data["name"].strip()
+        if not name:
+            raise forms.ValidationError("Customer name is required.")
+        return name
+
+    def clean_phone(self):
+        phone = normalize_phone(self.cleaned_data["phone"])
+        PHONE_VALIDATOR(phone)
+        return phone
 
 
 class SessionDateFilterForm(forms.Form):

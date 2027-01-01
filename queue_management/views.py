@@ -5,15 +5,21 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from businesses.permissions import (
+    PERM_ACCESS_QUEUE_OPERATIONS,
     PERM_MANAGE_SESSIONS,
     PERM_VIEW_SESSIONS,
     business_permission_required,
     has_business_permission,
 )
 
-from .forms import QueueSessionCreateForm, SessionDateFilterForm
+from .forms import QueueSessionCreateForm, SessionDateFilterForm, WalkInRegistrationForm
 from .models import QueueSession
-from .utils import get_business_local_date
+from .utils import (
+    WalkInRegistrationError,
+    format_token_display,
+    get_business_local_date,
+    register_walk_in,
+)
 
 
 def _get_tenant_session(business, session_id, *, lock=False):
@@ -122,6 +128,14 @@ def session_detail(request, slug, session_id):
             "can_manage_sessions": has_business_permission(
                 request.user, business, PERM_MANAGE_SESSIONS
             ),
+            "can_register_walk_in": (
+                has_business_permission(request.user, business, PERM_ACCESS_QUEUE_OPERATIONS)
+                and session.status == "OPEN"
+                and (
+                    session.max_tokens is None
+                    or session.last_token_number < session.max_tokens
+                )
+            ),
         },
     )
 
@@ -185,4 +199,59 @@ def session_close(request, slug, session_id):
         allowed_from=("OPEN", "PAUSED"),
         new_status="CLOSED",
         message="Session closed.",
+    )
+
+
+@business_permission_required(PERM_ACCESS_QUEUE_OPERATIONS)
+def walk_in_register(request, slug, session_id):
+    business = request.business
+    session = _get_tenant_session(business, session_id)
+
+    is_open = session.status == "OPEN"
+    is_full = (
+        session.max_tokens is not None
+        and session.last_token_number >= session.max_tokens
+    )
+    error = None
+    if not is_open:
+        error = f"This session is {session.get_status_display().lower()}; tokens cannot be generated."
+    elif is_full:
+        error = "This session has reached its maximum token limit."
+
+    form = WalkInRegistrationForm(request.POST or None) if error is None else None
+    if request.method == "POST" and error is None and form.is_valid():
+        try:
+            ticket, _customer, session = register_walk_in(
+                business=business,
+                session=session,
+                name=form.cleaned_data["name"],
+                phone=form.cleaned_data["phone"],
+                created_by=request.user,
+            )
+        except WalkInRegistrationError as exc:
+            error = str(exc)
+        else:
+            token_display = format_token_display(session.service, ticket.token_number)
+            messages.success(
+                request,
+                f"Token {token_display} was issued for {session.service.name} "
+                f"({session.session_date.isoformat()}).",
+            )
+            return redirect(
+                "businesses:session_detail",
+                slug=business.slug,
+                session_id=session.pk,
+            )
+
+    return render(
+        request,
+        "queue_management/walk_in_register.html",
+        {
+            "business": business,
+            "membership": request.business_membership,
+            "session": session,
+            "form": form,
+            "error": error,
+            "can_register": error is None,
+        },
     )

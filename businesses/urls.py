@@ -7,6 +7,7 @@ from queue_management.views import (
     session_list,
     session_pause,
     session_resume,
+    walk_in_register,
 )
 
 from .views import (
@@ -43,4 +44,9 @@ urlpatterns = [
     path("<slug:slug>/sessions/<int:session_id>/pause/", session_pause, name="session_pause"),
     path("<slug:slug>/sessions/<int:session_id>/resume/", session_resume, name="session_resume"),
     path("<slug:slug>/sessions/<int:session_id>/close/", session_close, name="session_close"),
+    path(
+        "<slug:slug>/sessions/<int:session_id>/walk-in/",
+        walk_in_register,
+        name="walk_in_register",
+    ),
 ]

@@ -1,0 +1,45 @@
+{% extends "accounts/base.html" %}
+{% block title %}Register walk-in | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Register walk-in customer</h1>
+  <p class="muted">{{ business.name }} — {{ session.service.name }} — {{ session.session_date|date:"Y-m-d" }}</p>
+
+  <dl>
+    <dt><strong>Service</strong></dt>
+    <dd>{{ session.service.name }}</dd>
+    <dt><strong>Session date</strong></dt>
+    <dd>{{ session.session_date|date:"Y-m-d" }}</dd>
+    <dt><strong>Session status</strong></dt>
+    <dd>{{ session.get_status_display }}{% if can_register %} — open for walk-ins{% endif %}</dd>
+    <dt><strong>Maximum tokens</strong></dt>
+    <dd>{{ session.max_tokens|default:"No limit" }}</dd>
+    <dt><strong>Tokens issued</strong></dt>
+    <dd>{{ session.last_token_number }}</dd>
+  </dl>
+
+  {% if error %}
+    <div class="errorlist"><strong>{{ error }}</strong></div>
+  {% endif %}
+
+  {% if can_register %}
+    <form method="post" novalidate onsubmit="var b=this.querySelector('button[type=submit]'); if(b){b.disabled=true;}">
+      {% csrf_token %}
+      {{ form.non_field_errors }}
+      {% for field in form %}
+        <div class="field">
+          <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {{ field.errors }}
+        </div>
+      {% endfor %}
+      <div class="actions">
+        <button type="submit">Issue token</button>
+        <a href="{% url 'businesses:session_detail' slug=business.slug session_id=session.pk %}">Back to session</a>
+      </div>
+    </form>
+  {% else %}
+    <div class="actions">
+      <a href="{% url 'businesses:session_detail' slug=business.slug session_id=session.pk %}">Back to session</a>
+    </div>
+  {% endif %}
+{% endblock %}

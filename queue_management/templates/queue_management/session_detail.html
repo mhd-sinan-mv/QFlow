@@ -21,6 +21,12 @@
     <dd>{{ business.time_zone }}</dd>
   </dl>
 
+  <div class="actions">
+    {% if can_register_walk_in %}
+      <a class="btn-link" href="{% url 'businesses:walk_in_register' slug=business.slug session_id=session.pk %}">Register walk-in</a>
+    {% endif %}
+  </div>
+
   {% if can_manage_sessions %}
     <div class="actions">
       {% if session.status == 'OPEN' %}
