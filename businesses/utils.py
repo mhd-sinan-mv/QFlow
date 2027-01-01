@@ -1,7 +1,9 @@
-"""Shared helpers for phone normalization and validation."""
+"""Shared helpers for phone, timezone, and logo validation."""
 
 import re
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+from django.core.exceptions import ValidationError
 from django.core.validators import RegexValidator
 
 PHONE_MAX_LENGTH = 16
@@ -34,3 +36,55 @@ class NormalizedPhoneMixin:
         if self.phone:
             self.phone = normalize_phone(self.phone)
         super().save(*args, **kwargs)
+
+
+IANA_TIME_ZONE_PATTERN = re.compile(r'^[A-Za-z0-9_+\-]+(?:/[A-Za-z0-9_+\-]+)*$')
+DEFAULT_BUSINESS_TIME_ZONE = 'Asia/Kolkata'
+
+
+def validate_iana_time_zone(value):
+    """Validate an IANA timezone identifier using zoneinfo.ZoneInfo."""
+    if not value or not isinstance(value, str) or not IANA_TIME_ZONE_PATTERN.fullmatch(value):
+        raise ValidationError(
+            'Enter a valid IANA timezone (e.g. Asia/Kolkata, Europe/London).',
+            code='invalid_time_zone',
+        )
+    try:
+        ZoneInfo(value)
+    except (ZoneInfoNotFoundError, ValueError, KeyError) as exc:
+        raise ValidationError(
+            'Enter a valid IANA timezone (e.g. Asia/Kolkata, Europe/London).',
+            code='invalid_time_zone',
+        ) from exc
+
+
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+ALLOWED_LOGO_FORMATS = {'JPEG', 'PNG', 'GIF', 'WEBP'}
+
+
+def validate_logo_image(file):
+    """Validate uploaded logo content using Pillow, not filename/content_type."""
+    from PIL import Image, UnidentifiedImageError
+
+    if file.size > MAX_LOGO_BYTES:
+        raise ValidationError('Logo must be 2 MB or smaller.', code='logo_too_large')
+
+    position = file.tell()
+    file.seek(0)
+    try:
+        with Image.open(file) as image:
+            image_format = image.format
+            image.verify()
+    except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError) as exc:
+        raise ValidationError(
+            'Upload a valid PNG, JPEG, GIF, or WEBP image.',
+            code='invalid_logo_image',
+        ) from exc
+    finally:
+        file.seek(position)
+
+    if image_format not in ALLOWED_LOGO_FORMATS:
+        raise ValidationError(
+            'Upload a valid PNG, JPEG, GIF, or WEBP image.',
+            code='invalid_logo_format',
+        )

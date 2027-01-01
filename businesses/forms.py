@@ -5,7 +5,7 @@ from django.db.models import Q
 
 from .models import Business, BusinessMembership, Service
 from .permissions import ROLE_MANAGER, ROLE_OWNER, ROLE_STAFF
-from .utils import PHONE_VALIDATOR, normalize_phone
+from .utils import PHONE_VALIDATOR, normalize_phone, validate_logo_image
 
 
 class BusinessRegistrationForm(forms.ModelForm):
@@ -56,6 +56,27 @@ class BusinessRegistrationForm(forms.ModelForm):
         phone = normalize_phone(self.cleaned_data.get("phone", ""))
         PHONE_VALIDATOR(phone)
         return phone
+
+
+class BusinessSettingsForm(BusinessRegistrationForm):
+    """Owner-editable business settings; slug, ownership and memberships are excluded."""
+
+    class Meta(BusinessRegistrationForm.Meta):
+        fields = BusinessRegistrationForm.Meta.fields + ["time_zone"]
+        widgets = {
+            **BusinessRegistrationForm.Meta.widgets,
+            "logo": forms.FileInput(),  # no "clear" checkbox; existing logo is preserved
+        }
+        labels = {
+            **BusinessRegistrationForm.Meta.labels,
+            "time_zone": "Time zone",
+        }
+
+    def clean_logo(self):
+        logo = self.cleaned_data.get("logo")
+        if logo is not None:
+            validate_logo_image(logo)
+        return logo
 
 
 class ServiceForm(forms.ModelForm):

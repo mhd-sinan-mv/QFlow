@@ -5,10 +5,17 @@ from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
-from .forms import AddStaffMemberForm, BusinessRegistrationForm, MemberRoleForm, ServiceForm
+from .forms import (
+    AddStaffMemberForm,
+    BusinessRegistrationForm,
+    BusinessSettingsForm,
+    MemberRoleForm,
+    ServiceForm,
+)
 from .models import BusinessMembership, Service
 from .permissions import (
     PERM_ADD_STAFF_MEMBERS,
+    PERM_EDIT_BUSINESS,
     PERM_MANAGE_MEMBER_ROLES,
     PERM_MANAGE_MEMBER_STATUS,
     PERM_MANAGE_SERVICES,
@@ -62,6 +69,9 @@ def business_detail(request, slug):
             "membership": membership,
             "can_view_memberships": has_business_permission(
                 request.user, membership.business, PERM_VIEW_MEMBERSHIPS
+            ),
+            "can_edit_business": has_business_permission(
+                request.user, membership.business, PERM_EDIT_BUSINESS
             ),
         },
     )
@@ -295,3 +305,35 @@ def member_toggle_status(request, slug, membership_id):
     else:
         messages.success(request, f'"{membership.user.username}" was deactivated.')
     return redirect("businesses:member_list", slug=business.slug)
+
+
+@business_permission_required(PERM_EDIT_BUSINESS)
+def business_settings(request, slug):
+    business = request.business
+    if request.method == "POST":
+        form = BusinessSettingsForm(request.POST, request.FILES, instance=business)
+        if form.is_valid():
+            try:
+                with transaction.atomic():
+                    updated = form.save()
+            except ValidationError as exc:
+                if hasattr(exc, "message_dict"):
+                    for field, errors in exc.message_dict.items():
+                        target = field if field in form.fields else None
+                        for error in errors:
+                            form.add_error(target, error)
+                else:
+                    for error in exc.messages:
+                        form.add_error(None, error)
+            except IntegrityError:
+                form.add_error(None, "Business settings could not be saved. Please try again.")
+            else:
+                messages.success(request, "Business settings updated.")
+                return redirect("businesses:business_settings", slug=updated.slug)
+    else:
+        form = BusinessSettingsForm(instance=business)
+    return render(
+        request,
+        "businesses/business_settings.html",
+        {"business": business, "membership": request.business_membership, "form": form},
+    )

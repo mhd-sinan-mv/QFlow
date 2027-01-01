@@ -3,7 +3,13 @@ from django.core.validators import RegexValidator
 from django.db import IntegrityError, models, transaction
 from django.utils.text import slugify
 
-from .utils import NormalizedPhoneMixin, PHONE_MAX_LENGTH, PHONE_VALIDATOR
+from .utils import (
+    DEFAULT_BUSINESS_TIME_ZONE,
+    NormalizedPhoneMixin,
+    PHONE_MAX_LENGTH,
+    PHONE_VALIDATOR,
+    validate_iana_time_zone,
+)
 
 TOKEN_PREFIX_VALIDATOR = RegexValidator(
     regex=r'^[A-Z0-9]+(?:-[A-Z0-9]+)*$',
@@ -35,6 +41,13 @@ class Business(NormalizedPhoneMixin, models.Model):
         upload_to='business_logos/',
         blank=True,
         null=True
+    )
+
+    time_zone = models.CharField(
+        max_length=64,
+        default=DEFAULT_BUSINESS_TIME_ZONE,
+        validators=[validate_iana_time_zone],
+        help_text='IANA timezone identifier (e.g. Asia/Kolkata, Europe/London).',
     )
 
     is_active = models.BooleanField(default=True)

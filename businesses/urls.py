@@ -2,6 +2,7 @@ from django.urls import path
 
 from .views import (
     business_detail,
+    business_settings,
     member_add,
     member_change_role,
     member_list,
@@ -18,6 +19,7 @@ app_name = "businesses"
 urlpatterns = [
     path("register/", register_business, name="register"),
     path("<slug:slug>/", business_detail, name="detail"),
+    path("<slug:slug>/settings/", business_settings, name="business_settings"),
     path("<slug:slug>/services/", service_list, name="service_list"),
     path("<slug:slug>/services/create/", service_create, name="service_create"),
     path("<slug:slug>/services/<int:service_id>/edit/", service_edit, name="service_edit"),

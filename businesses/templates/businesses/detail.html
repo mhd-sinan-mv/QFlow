@@ -22,6 +22,9 @@
     {% if can_view_memberships %}
       <a class="btn-link" href="{% url 'businesses:member_list' slug=business.slug %}">Manage members</a>
     {% endif %}
+    {% if can_edit_business %}
+      <a class="btn-link" href="{% url 'businesses:business_settings' slug=business.slug %}">Business settings</a>
+    {% endif %}
     <a class="btn-link" href="{% url 'businesses:register' %}">Register another business</a>
     <a href="{% url 'accounts:home' %}">Back to home</a>
   </div>

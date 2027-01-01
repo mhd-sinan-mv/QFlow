@@ -1,0 +1,40 @@
+{% extends "accounts/base.html" %}
+{% block title %}Business settings | {{ business.name }} | QFlow{% endblock %}
+{% block content %}
+  <h1>Business settings</h1>
+  <p class="muted">{{ business.name }} — update your business profile and time zone.</p>
+
+  <dl>
+    <dt><strong>Current name</strong></dt>
+    <dd>{{ business.name }}</dd>
+    <dt><strong>Current time zone</strong></dt>
+    <dd>{{ business.time_zone }}</dd>
+    <dt><strong>Current logo</strong></dt>
+    <dd>
+      {% if business.logo %}
+        <img src="{{ business.logo.url }}" alt="{{ business.name }} logo" style="max-height:80px; max-width:200px;">
+      {% else %}
+        Not uploaded
+      {% endif %}
+    </dd>
+  </dl>
+
+  <form method="post" enctype="multipart/form-data" novalidate>
+    {% csrf_token %}
+    {{ form.non_field_errors }}
+
+    {% for field in form %}
+      <div class="field">
+        <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {{ field.errors }}
+        {% if field.help_text %}<div class="helptext">{{ field.help_text }}</div>{% endif %}
+      </div>
+    {% endfor %}
+
+    <div class="actions">
+      <button type="submit">Save settings</button>
+      <a href="{% url 'businesses:detail' slug=business.slug %}">Back to business</a>
+    </div>
+  </form>
+{% endblock %}
