@@ -1,10 +1,11 @@
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import IntegrityError, transaction
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import redirect, render
 
 from .forms import BusinessRegistrationForm
-from .models import Business, BusinessMembership
+from .models import BusinessMembership
+from .permissions import PERM_VIEW_BUSINESS, business_permission_required
 
 
 @login_required
@@ -35,16 +36,11 @@ def register_business(request):
     return render(request, "businesses/register.html", {"form": form})
 
 
-@login_required
+@business_permission_required(PERM_VIEW_BUSINESS)
 def business_detail(request, slug):
-    # Minimal tenant-safe confirmation page for Part 04:
-    # only active members of this business can view it.
-    membership = get_object_or_404(
-        BusinessMembership.objects.select_related("business"),
-        business__slug=slug,
-        user=request.user,
-        is_active=True,
-    )
+    # Minimal tenant-safe confirmation page.
+    # Authorization is enforced by the RBAC decorator (active membership in this business).
+    membership = request.business_membership
     return render(
         request,
         "businesses/detail.html",
